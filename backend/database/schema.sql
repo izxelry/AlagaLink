@@ -17,3 +17,30 @@ CREATE TABLE IF NOT EXISTS users (
     ) NOT NULL DEFAULT 'resident',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+UPDATE users
+SET role = 'admin'
+WHERE email = 'admin@example.com';
+
+UPDATE users
+SET role = 'staff'
+WHERE email = 'staff@example.com';
+
+UPDATE users
+SET role = 'transport_coordinator'
+WHERE email = 'transport@example.com';
+
+SELECT id, full_name, email, role
+FROM users;
+
+CREATE TABLE IF NOT EXISTS health_centers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    barangay VARCHAR(100) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    contact_number VARCHAR(30),
+    status ENUM('active', 'inactive') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+);

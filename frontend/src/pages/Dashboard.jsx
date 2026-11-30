@@ -1,3 +1,4 @@
+import HealthCenters from "./HealthCenters";
 import { useEffect, useState } from "react";
 
 import {
@@ -35,6 +36,7 @@ const dashboardConfig = {
     title: "Health Center Staff Portal",
     description: "Manage health services and patient visits.",
     menu: [
+    { label: "Health Centers", icon: MapPin },
       { label: "Health Services", icon: HeartPulse },
       { label: "Appointment Schedules", icon: CalendarDays },
       { label: "Patient Appointments", icon: ClipboardList },
@@ -210,11 +212,13 @@ function Dashboard({ session, onLogout }) {
               ))}
             </div>
           </>
+        ) : activePage === "Health Centers" ? (
+        <HealthCenters session={session} />
         ) : (
-          <section className="module-content">
+        <section className="module-content">
             <h2>{activePage}</h2>
             <p>This module is currently under development.</p>
-          </section>
+        </section>
         )}
 
       </main>

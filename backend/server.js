@@ -6,6 +6,7 @@ const db = require("./config/db");
 
 const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
+const healthCenterRoutes = require("./routes/healthCenters");
 
 const app = express();
 
@@ -16,10 +17,13 @@ app.use(cors({
 app.use(express.json());
 
 // API routes
+
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/health-centers", healthCenterRoutes);
 
 // Main API
+
 app.get("/", (req, res) => {
     res.json({
         message: "Welcome to AlagaLink API",
@@ -28,6 +32,7 @@ app.get("/", (req, res) => {
 });
 
 // Database health check
+
 app.get("/api/health", async (req, res) => {
     try {
         await db.query("SELECT 1");
@@ -36,9 +41,8 @@ app.get("/api/health", async (req, res) => {
             status: "success",
             database: "connected"
         });
-    } catch (error) {
-        console.error("Database health check failed:", error.message);
 
+    } catch (error) {
         res.status(503).json({
             status: "error",
             database: "unavailable"
@@ -61,6 +65,7 @@ async function startServer() {
         app.listen(PORT, () => {
             console.log(`AlagaLink server running on port ${PORT}`);
         });
+
     } catch (error) {
         console.error("Server startup failed:", error.message);
         process.exit(1);
