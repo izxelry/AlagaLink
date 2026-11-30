@@ -1,122 +1,135 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import {
+  HeartPulse,
+  CalendarDays,
+  MapPin,
+  CarFront,
+  UsersRound,
+  ClipboardList,
+  ArrowRight
+} from "lucide-react";
+
+import "./App.css";
+
+const services = [
+  {
+    icon: MapPin,
+    title: "Find Health Centers",
+    description: "Explore barangay health centers and their available services."
+  },
+  {
+    icon: CalendarDays,
+    title: "Book an Appointment",
+    description: "Schedule health visits for yourself and your verified dependents."
+  },
+  {
+    icon: CarFront,
+    title: "Patient Transport",
+    description: "Request scheduled non-emergency transport for your health visit."
+  },
+  {
+    icon: UsersRound,
+    title: "Manage Dependents",
+    description: "Manage your Yellow Card dependent records in one place."
+  },
+  {
+    icon: ClipboardList,
+    title: "Track Your Visit",
+    description: "View queue updates, follow-ups, referrals, and medicine pickups."
+  }
+];
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+      <header className="navbar">
+        <a href="#home" className="brand">
+          <HeartPulse size={32} />
+          <span>AlagaLink</span>
+        </a>
+
+        <nav className="nav-links">
+          <a href="#home">Home</a>
+          <a href="#services">Services</a>
+          <a href="#about">About</a>
+          <a href="#about" className="nav-button">Learn More</a>
+        </nav>
+      </header>
+
+      <main>
+        <section className="hero" id="home">
+          <div className="hero-content">
+            <span className="hero-label">
+              Healthcare for Makati Residents
+            </span>
+
+            <h1>
+              Your Health.<br />
+              <span>Connected Care.</span>
+            </h1>
+
+            <p>
+              Access barangay health services, manage appointments,
+              coordinate patient transport, and stay connected to
+              your healthcare journey.
+            </p>
+
+            <a href="#services" className="primary-button">
+              Explore Services
+              <ArrowRight size={20} />
+            </a>
+          </div>
+
+          <div className="hero-visual">
+            <HeartPulse size={180} strokeWidth={1.3} />
+          </div>
+        </section>
+
+        <section className="services" id="services">
+          <div className="section-heading">
+            <h2>Our Services</h2>
+            <p>
+              Convenient healthcare coordination for you and your family.
+            </p>
+          </div>
+
+          <div className="service-grid">
+            {services.map(({ icon: Icon, title, description }) => (
+              <article className="service-card" key={title}>
+                <div className="service-icon">
+                  <Icon size={28} />
+                </div>
+
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="about" id="about">
+          <h2>About AlagaLink</h2>
+
           <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+            AlagaLink is a web-based barangay health visit and patient
+            transport coordination system designed to improve healthcare
+            accessibility for Makati residents and their verified
+            Yellow Card dependents.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        </section>
+      </main>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <footer className="footer">
+        <div className="footer-brand">
+          <HeartPulse size={24} />
+          <strong>AlagaLink</strong>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+        <p>
+          © {new Date().getFullYear()} AlagaLink. All rights reserved.
+        </p>
+      </footer>
     </>
-  )
+  );
 }
 
-export default App
+export default App;
