@@ -1,0 +1,156 @@
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  background: linear-gradient(135deg, #ccfbf1, #f8fafc);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 450px;
+  background: white;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 15px 40px rgba(15, 118, 110, 0.12);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #0f766e;
+  margin-bottom: 30px;
+}
+
+.auth-brand h1 {
+  font-size: 30px;
+}
+
+.auth-card h2 {
+  text-align: center;
+  font-size: 26px;
+  color: #0f172a;
+}
+
+.auth-description {
+  text-align: center;
+  color: #64748b;
+  margin: 12px 0 30px;
+  line-height: 1.6;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+
+.form-group input:focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px #ccfbf1;
+}
+
+.auth-button {
+  width: 100%;
+  padding: 14px;
+  background: #0f766e;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.auth-button:hover {
+  background: #115e59;
+}
+
+.auth-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-switch {
+  text-align: center;
+  margin-top: 25px;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.auth-switch button {
+  border: none;
+  background: transparent;
+  color: #0f766e;
+  font-weight: 700;
+  margin-left: 6px;
+}
+
+.back-button {
+  position: absolute;
+  top: 25px;
+  left: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.auth-error,
+.auth-success {
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.auth-error {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.auth-success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.welcome-dashboard {
+  min-height: 100vh;
+  padding: 60px 8%;
+  background: #f0fdfa;
+}
+
+.welcome-dashboard p {
+  margin: 20px 0;
+}
+
+.welcome-dashboard .auth-button {
+  width: auto;
+  padding: 14px 28px;
+}
+
+.nav-button {
+  border: none;
+  font-size: 15px;
+  cursor: pointer;
+}

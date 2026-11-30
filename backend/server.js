@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./config/db");
+const authRoutes = require("./routes/auth");
 
 const app = express();
 
@@ -12,6 +13,10 @@ app.use(cors({
 
 app.use(express.json());
 
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
+// Main API
 app.get("/", (req, res) => {
     res.json({
         message: "Welcome to AlagaLink API",
@@ -19,6 +24,7 @@ app.get("/", (req, res) => {
     });
 });
 
+// Database health check
 app.get("/api/health", async (req, res) => {
     try {
         await db.query("SELECT 1");
@@ -27,6 +33,7 @@ app.get("/api/health", async (req, res) => {
             status: "success",
             database: "connected"
         });
+
     } catch (error) {
         console.error("Database health check failed:", error.message);
 
@@ -39,8 +46,13 @@ app.get("/api/health", async (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+// Start server
 async function startServer() {
     try {
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is missing.");
+        }
+
         await db.query("SELECT 1");
 
         console.log("MySQL database connected successfully");
@@ -50,7 +62,7 @@ async function startServer() {
         });
 
     } catch (error) {
-        console.error("Database connection failed:", error.message);
+        console.error("Server startup failed:", error.message);
         process.exit(1);
     }
 }
