@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const db = require("./config/db");
 
 const app = express();
 
@@ -18,8 +19,40 @@ app.get("/", (req, res) => {
     });
 });
 
+app.get("/api/health", async (req, res) => {
+    try {
+        await db.query("SELECT 1");
+
+        res.json({
+            status: "success",
+            database: "connected"
+        });
+    } catch (error) {
+        console.error("Database health check failed:", error.message);
+
+        res.status(503).json({
+            status: "error",
+            database: "unavailable"
+        });
+    }
+});
+
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-    console.log(`AlagaLink server running on port ${PORT}`);
-});
+async function startServer() {
+    try {
+        await db.query("SELECT 1");
+
+        console.log("MySQL database connected successfully");
+
+        app.listen(PORT, () => {
+            console.log(`AlagaLink server running on port ${PORT}`);
+        });
+
+    } catch (error) {
+        console.error("Database connection failed:", error.message);
+        process.exit(1);
+    }
+}
+
+startServer();
