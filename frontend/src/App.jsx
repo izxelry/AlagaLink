@@ -1,6 +1,8 @@
 import { useState } from "react";
+
 import LandingPage from "./LandingPage";
 import AuthPage from "./pages/AuthPage";
+import Dashboard from "./pages/Dashboard";
 
 function App() {
   const [showAuth, setShowAuth] = useState(false);
@@ -18,17 +20,10 @@ function App() {
 
   if (session) {
     return (
-      <main className="welcome-dashboard">
-        <h1>Welcome, {session.user.full_name}!</h1>
-
-        <p>You have successfully logged in to AlagaLink.</p>
-
-        <p>Account type: {session.user.role}</p>
-
-        <button className="auth-button" onClick={handleLogout}>
-          Logout
-        </button>
-      </main>
+      <Dashboard
+        session={session}
+        onLogout={handleLogout}
+      />
     );
   }
 
@@ -42,7 +37,9 @@ function App() {
   }
 
   return (
-    <LandingPage onOpenAuth={() => setShowAuth(true)} />
+    <LandingPage
+      onOpenAuth={() => setShowAuth(true)}
+    />
   );
 }
 
