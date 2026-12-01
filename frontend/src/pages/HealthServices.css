@@ -1,0 +1,46 @@
+.service-filter {
+  padding: 12px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: white;
+  color: #475569;
+  font-size: 14px;
+}
+
+.service-category {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f766e;
+  background: #f0fdfa;
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+
+.service-description {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+
+.service-description-field {
+  grid-column: 1 / -1;
+}
+
+.service-description-field textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.service-description-field textarea:focus {
+  outline: 2px solid #99f6e4;
+  border-color: #0f766e;
+}

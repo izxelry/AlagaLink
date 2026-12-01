@@ -7,6 +7,7 @@ const db = require("./config/db");
 const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
 const healthCenterRoutes = require("./routes/healthCenters");
+const healthServiceRoutes = require("./routes/healthServices");
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/health-centers", healthCenterRoutes);
+app.use("/api/health-services", healthServiceRoutes);
 
 // Main API
 
@@ -43,6 +45,8 @@ app.get("/api/health", async (req, res) => {
         });
 
     } catch (error) {
+        console.error(error.message);
+
         res.status(503).json({
             status: "error",
             database: "unavailable"
