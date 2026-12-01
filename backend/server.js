@@ -8,6 +8,7 @@ const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
 const healthCenterRoutes = require("./routes/healthCenters");
 const healthServiceRoutes = require("./routes/healthServices");
+const appointmentScheduleRoutes = require("./routes/appointmentSchedules");
 
 const app = express();
 
@@ -18,14 +19,13 @@ app.use(cors({
 app.use(express.json());
 
 // API routes
-
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/health-centers", healthCenterRoutes);
 app.use("/api/health-services", healthServiceRoutes);
+app.use("/api/appointment-schedules", appointmentScheduleRoutes);
 
 // Main API
-
 app.get("/", (req, res) => {
     res.json({
         message: "Welcome to AlagaLink API",
@@ -34,7 +34,6 @@ app.get("/", (req, res) => {
 });
 
 // Database health check
-
 app.get("/api/health", async (req, res) => {
     try {
         await db.query("SELECT 1");

@@ -1,5 +1,6 @@
 import HealthCenters from "./HealthCenters";
 import HealthServices from "./HealthServices";
+import AppointmentSchedules from "./AppointmentSchedules";
 
 import { useEffect, useState } from "react";
 
@@ -27,6 +28,7 @@ const dashboardConfig = {
     menu: [
       { label: "Health Centers", icon: MapPin },
       { label: "Health Services", icon: HeartPulse },
+      { label: "Appointment Schedules", icon: CalendarDays },
       { label: "My Appointments", icon: CalendarDays },
       { label: "My Dependents", icon: UsersRound },
       { label: "Patient Transport", icon: CarFront },
@@ -67,6 +69,7 @@ const dashboardConfig = {
       { label: "Health Centers", icon: Building2 },
       { label: "User Management", icon: UsersRound },
       { label: "Health Services", icon: HeartPulse },
+      { label: "Appointment Schedules", icon: CalendarDays },
       { label: "System Settings", icon: Settings }
     ]
   }
@@ -219,13 +222,14 @@ function Dashboard({ session, onLogout }) {
           <HealthCenters session={session} />
         ) : activePage === "Health Services" ? (
           <HealthServices session={session} />
+        ) : activePage === "Appointment Schedules" ? (
+          <AppointmentSchedules session={session} />
         ) : (
           <section className="module-content">
             <h2>{activePage}</h2>
             <p>This module is currently under development.</p>
           </section>
         )}
-
       </main>
     </div>
   );

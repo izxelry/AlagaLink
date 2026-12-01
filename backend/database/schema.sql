@@ -44,3 +44,73 @@ CREATE TABLE IF NOT EXISTS health_centers (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS health_services (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    health_center_id INT NOT NULL,
+
+    service_name VARCHAR(150) NOT NULL,
+
+    category ENUM(
+        'medical',
+        'dental',
+        'medicine_refill',
+        'animal_bite_followup'
+    ) NOT NULL,
+
+    description TEXT,
+
+    status ENUM('active', 'inactive')
+        NOT NULL DEFAULT 'active',
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (health_center_id)
+        REFERENCES health_centers(id)
+        ON DELETE RESTRICT,
+
+    UNIQUE KEY unique_center_service (
+        health_center_id,
+        service_name
+    )
+);
+
+CREATE TABLE IF NOT EXISTS appointment_schedules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+
+    health_service_id INT NOT NULL,
+
+    appointment_date DATE NOT NULL,
+
+    start_time TIME NOT NULL,
+
+    end_time TIME NOT NULL,
+
+    max_slots INT NOT NULL,
+
+    status ENUM('open', 'closed')
+        NOT NULL DEFAULT 'open',
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (health_service_id)
+        REFERENCES health_services(id)
+        ON DELETE RESTRICT,
+
+    UNIQUE KEY unique_schedule (
+        health_service_id,
+        appointment_date,
+        start_time,
+        end_time
+    ),
+
+    CHECK (max_slots > 0),
+
+    CHECK (end_time > start_time)
+);
