@@ -198,6 +198,9 @@ export default function PatientTransport({ session }) {
               <p className="center-detail">Pickup address: {item.pickup_address}</p>
               <p className="center-detail">Contact: {item.contact_number}</p>
               <p className="center-detail">Status: {statusLabels[item.status]}</p>
+              {item.pickup_at && (
+                <p className="center-detail">Scheduled pickup: {item.pickup_at} PHT</p>
+              )}
             </article>
           ))}
         </div>

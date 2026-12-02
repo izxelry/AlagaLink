@@ -269,6 +269,14 @@ router.patch("/:id", async (req, res, next) => {
             [newScheduleId, appointmentId]
         );
 
+        await connection.execute(
+            `UPDATE transport_requests
+             SET status = 'needs_reconfirmation', pickup_at = NULL
+             WHERE appointment_id = ?
+               AND status IN ('pending', 'approved', 'needs_reconfirmation')`,
+            [appointmentId]
+        );
+
         await connection.commit();
         res.json({ message: "Appointment rescheduled." });
     } catch (error) {

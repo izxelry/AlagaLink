@@ -21,6 +21,7 @@ import AppointmentSchedules from "./AppointmentSchedules";
 import HealthVisitFinder from "./HealthVisitFinder";
 import MyAppointments from "./MyAppointments";
 import PatientTransport from "./PatientTransport";
+import TransportCoordination from "./TransportCoordination";
 
 import "./Dashboard.css";
 
@@ -244,6 +245,8 @@ function Dashboard({ session, onLogout }) {
           <Dependents session={session} />
         ) : activePage === "Patient Transport" ? (
           <PatientTransport session={session} />
+        ) : ["Transport Requests", "Pickup Schedules", "Reconfirmation Requests"].includes(activePage) ? (
+          <TransportCoordination session={session} page={activePage} />
         ) : (
           <section className="module-content">
             <h2>{activePage}</h2>
