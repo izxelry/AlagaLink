@@ -22,6 +22,7 @@ import HealthVisitFinder from "./HealthVisitFinder";
 import MyAppointments from "./MyAppointments";
 import PatientTransport from "./PatientTransport";
 import TransportCoordination from "./TransportCoordination";
+import PatientQueue from "./PatientQueue";
 
 import "./Dashboard.css";
 
@@ -247,6 +248,8 @@ function Dashboard({ session, onLogout }) {
           <PatientTransport session={session} />
         ) : ["Transport Requests", "Pickup Schedules", "Reconfirmation Requests"].includes(activePage) ? (
           <TransportCoordination session={session} page={activePage} />
+        ) : ["Patient Queue", "Queue Status"].includes(activePage) ? (
+          <PatientQueue session={session} />
         ) : (
           <section className="module-content">
             <h2>{activePage}</h2>

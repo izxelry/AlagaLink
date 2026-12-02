@@ -69,9 +69,11 @@ async function getScheduleUsage(connection, scheduleId, residentId, dependentId)
 router.get("/", async (req, res, next) => {
     try {
         const [appointments] = await db.execute(
-            `SELECT a.id, a.schedule_id, a.status, aps.health_service_id,
+            `SELECT a.id, a.schedule_id, a.status, a.queue_status,
+                    a.checked_in_at, aps.health_service_id,
                     (
                         a.status = 'confirmed'
+                        AND a.queue_status IS NULL
                         AND TIMESTAMP(aps.appointment_date, aps.start_time)
                             > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)
                     ) AS can_modify,
@@ -174,7 +176,7 @@ router.patch("/:id", async (req, res, next) => {
         await connection.beginTransaction();
 
         const [[appointment]] = await connection.execute(
-            `SELECT schedule_id, dependent_id, status
+            `SELECT schedule_id, dependent_id, status, queue_status
              FROM appointments
              WHERE id = ? AND resident_id = ?
              FOR UPDATE`,
@@ -186,10 +188,10 @@ router.patch("/:id", async (req, res, next) => {
             return res.status(404).json({ message: "Appointment not found." });
         }
 
-        if (appointment.status !== "confirmed") {
+        if (appointment.status !== "confirmed" || appointment.queue_status !== null) {
             await connection.rollback();
             return res.status(409).json({
-                message: "Only confirmed appointments can be changed."
+                message: "Only confirmed appointments that have not checked in can be changed."
             });
         }
 

@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS health_centers (
     address VARCHAR(255) NOT NULL,
     contact_number VARCHAR(30),
     status ENUM('active', 'inactive') DEFAULT 'active',
+    queue_status ENUM('waiting', 'called', 'served') NULL,
+    checked_in_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
@@ -140,6 +142,8 @@ CREATE TABLE IF NOT EXISTS appointments (
     dependent_id INT NULL,
     status ENUM('confirmed', 'cancelled', 'completed')
         NOT NULL DEFAULT 'confirmed',
+    queue_status ENUM('waiting', 'called', 'served') NULL,
+    checked_in_at DATETIME NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     KEY idx_appointments_schedule_status (schedule_id, status),
