@@ -39,6 +39,8 @@ export default function MyAppointments({ session, initialScheduleId }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingAppointmentId, setEditingAppointmentId] = useState(null);
+  const [newScheduleId, setNewScheduleId] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,6 +86,43 @@ export default function MyAppointments({ session, initialScheduleId }) {
       setSaving(false);
     }
   }
+
+  async function changeAppointment(appointmentId, action) {
+  if (action === "cancel" && !window.confirm("Cancel this appointment?")) {
+    return;
+  }
+
+  setSaving(true);
+  setNotice("");
+  setError("");
+
+  try {
+    const result = await request(`appointments/${appointmentId}`, token, {
+      method: "PATCH",
+      body: JSON.stringify(
+        action === "reschedule"
+          ? { action, schedule_id: Number(newScheduleId) }
+          : { action }
+      )
+    });
+
+    setNotice(result.message);
+    setEditingAppointmentId(null);
+    setNewScheduleId("");
+  } catch (error) {
+    setError(error.message);
+  }
+
+  try {
+    setData(await loadData(token));
+  } catch {
+    setError((current) =>
+      current || "Could not refresh the list. Reopen My Appointments to reload it."
+    );
+  } finally {
+    setSaving(false);
+  }
+}
 
   if (!data) {
     return error ? (
@@ -157,23 +196,120 @@ export default function MyAppointments({ session, initialScheduleId }) {
         </div>
       </form>
 
-      {data.appointments.length === 0 ? (
+            {data.appointments.length === 0 ? (
         <p className="centers-empty">No appointments booked yet.</p>
       ) : (
         <div className="health-center-grid">
-          {data.appointments.map((appointment) => (
-            <article className="health-center-card" key={appointment.id}>
-              <h3>{appointment.service_name}</h3>
-              <p className="center-detail">{appointment.health_center_name}</p>
-              <p className="center-detail">
-                {appointment.appointment_date} · {appointment.start_time}–{appointment.end_time} PHT
-              </p>
-              <p className="center-detail">
-                Patient: {appointment.dependent_name || session.user.full_name}
-              </p>
-              <p className="center-detail">Status: {appointment.status}</p>
-            </article>
-          ))}
+          {data.appointments.map((appointment) => {
+            const alternatives = openSchedules.filter(
+              (schedule) =>
+                schedule.health_service_id === appointment.health_service_id &&
+                schedule.id !== appointment.schedule_id
+            );
+
+            return (
+              <article className="health-center-card" key={appointment.id}>
+                <h3>{appointment.service_name}</h3>
+                <p className="center-detail">{appointment.health_center_name}</p>
+                <p className="center-detail">
+                  {appointment.appointment_date} · {appointment.start_time}–
+                  {appointment.end_time} PHT
+                </p>
+                <p className="center-detail">
+                  Patient: {appointment.dependent_name || session.user.full_name}
+                </p>
+                <p className="center-detail">Status: {appointment.status}</p>
+
+                {Boolean(appointment.can_modify) && (
+                  <>
+                    <div className="center-card-actions">
+                      <button
+                        type="button"
+                        className="edit-center-button"
+                        disabled={saving || alternatives.length === 0}
+                        onClick={() => {
+                          setEditingAppointmentId(appointment.id);
+                          setNewScheduleId("");
+                          setNotice("");
+                          setError("");
+                        }}
+                      >
+                        Reschedule
+                      </button>
+                      <button
+                        type="button"
+                        className="delete-center-button"
+                        disabled={saving}
+                        onClick={() => changeAppointment(appointment.id, "cancel")}
+                      >
+                        Cancel Appointment
+                      </button>
+                    </div>
+
+                    {alternatives.length === 0 && (
+                      <p className="center-detail">
+                        No other schedules with remaining slots for this service at this center.
+                      </p>
+                    )}
+
+                    {editingAppointmentId === appointment.id && (
+                      <form
+                        className="center-form-grid"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          changeAppointment(appointment.id, "reschedule");
+                        }}
+                      >
+                        <label>
+                          New Schedule
+                          <select
+                            value={newScheduleId}
+                            onChange={(event) => setNewScheduleId(event.target.value)}
+                            disabled={saving}
+                            required
+                          >
+                            <option value="">Select a new schedule</option>
+                            {alternatives.map((schedule) => (
+                              <option key={schedule.id} value={schedule.id}>
+                                {schedule.appointment_date} · {schedule.start_time} PHT ·{" "}
+                                {schedule.remaining_slots} left
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <div className="center-form-actions">
+                          <button
+                            type="button"
+                            className="cancel-center-button"
+                            disabled={saving}
+                            onClick={() => {
+                              setEditingAppointmentId(null);
+                              setNewScheduleId("");
+                            }}
+                          >
+                            Back
+                          </button>
+                          <button
+                            type="submit"
+                            className="add-center-button"
+                            disabled={
+                              saving ||
+                              !alternatives.some(
+                                (schedule) => String(schedule.id) === newScheduleId
+                              )
+                            }
+                          >
+                            Confirm New Schedule
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
