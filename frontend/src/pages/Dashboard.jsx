@@ -1,11 +1,4 @@
-import Dependents from "./Dependents";
-import HealthCenters from "./HealthCenters";
-import HealthServices from "./HealthServices";
-import AppointmentSchedules from "./AppointmentSchedules";
-import HealthVisitFinder from "./HealthVisitFinder";
-
 import { useEffect, useState } from "react";
-
 import {
   HeartPulse,
   LayoutDashboard,
@@ -20,6 +13,13 @@ import {
   LogOut,
   Clock
 } from "lucide-react";
+
+import Dependents from "./Dependents";
+import HealthCenters from "./HealthCenters";
+import HealthServices from "./HealthServices";
+import AppointmentSchedules from "./AppointmentSchedules";
+import HealthVisitFinder from "./HealthVisitFinder";
+import MyAppointments from "./MyAppointments";
 
 import "./Dashboard.css";
 
@@ -43,7 +43,7 @@ const dashboardConfig = {
     title: "Health Center Staff Portal",
     description: "Manage health services and patient visits.",
     menu: [
-    { label: "Health Centers", icon: MapPin },
+      { label: "Health Centers", icon: MapPin },
       { label: "Health Services", icon: HeartPulse },
       { label: "Appointment Schedules", icon: CalendarDays },
       { label: "Patient Appointments", icon: ClipboardList },
@@ -80,6 +80,7 @@ const dashboardConfig = {
 
 function Dashboard({ session, onLogout }) {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [bookingScheduleId, setBookingScheduleId] = useState(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
 
@@ -119,12 +120,21 @@ function Dashboard({ session, onLogout }) {
     return () => controller.abort();
   }, [session.token, session.user.role]);
 
+  function openPage(label) {
+    setBookingScheduleId(null);
+    setActivePage(label);
+  }
+
+  function openBooking(scheduleId) {
+    setBookingScheduleId(scheduleId);
+    setActivePage("My Appointments");
+  }
+
   if (error || !config) {
     return (
       <main className="dashboard-loading">
         <h2>Unable to access dashboard</h2>
         <p>{error || "Unknown account role."}</p>
-
         <button onClick={onLogout}>Return to Home</button>
       </main>
     );
@@ -140,9 +150,7 @@ function Dashboard({ session, onLogout }) {
 
   return (
     <div className="dashboard-layout">
-
       <aside className="sidebar">
-
         <div className="sidebar-brand">
           <HeartPulse size={32} />
           <h2>AlagaLink</h2>
@@ -152,10 +160,8 @@ function Dashboard({ session, onLogout }) {
 
         <nav className="sidebar-menu">
           <button
-            className={
-              activePage === "Dashboard" ? "active" : ""
-            }
-            onClick={() => setActivePage("Dashboard")}
+            className={activePage === "Dashboard" ? "active" : ""}
+            onClick={() => openPage("Dashboard")}
           >
             <LayoutDashboard size={20} />
             Dashboard
@@ -165,7 +171,7 @@ function Dashboard({ session, onLogout }) {
             <button
               key={label}
               className={activePage === label ? "active" : ""}
-              onClick={() => setActivePage(label)}
+              onClick={() => openPage(label)}
             >
               <Icon size={20} />
               {label}
@@ -177,11 +183,9 @@ function Dashboard({ session, onLogout }) {
           <LogOut size={20} />
           Logout
         </button>
-
       </aside>
 
       <main className="dashboard-main">
-
         <header className="dashboard-header">
           <div>
             <h2>{activePage}</h2>
@@ -212,7 +216,7 @@ function Dashboard({ session, onLogout }) {
                 <button
                   className="dashboard-card"
                   key={label}
-                  onClick={() => setActivePage(label)}
+                  onClick={() => openPage(label)}
                 >
                   <Icon size={30} />
                   <h3>{label}</h3>
@@ -226,7 +230,13 @@ function Dashboard({ session, onLogout }) {
         ) : activePage === "Health Services" ? (
           <HealthServices session={session} />
         ) : activePage === "Find a Health Visit" ? (
-          <HealthVisitFinder session={session} />
+          <HealthVisitFinder session={session} onBook={openBooking} />
+        ) : activePage === "My Appointments" ? (
+          <MyAppointments
+            key={bookingScheduleId ?? "manual"}
+            session={session}
+            initialScheduleId={bookingScheduleId}
+          />
         ) : activePage === "Appointment Schedules" ? (
           <AppointmentSchedules session={session} />
         ) : ["My Dependents", "Dependent Verification"].includes(activePage) ? (

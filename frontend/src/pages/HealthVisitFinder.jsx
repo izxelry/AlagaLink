@@ -23,7 +23,7 @@ async function getList(endpoint, token, signal) {
   return data;
 }
 
-export default function HealthVisitFinder({ session }) {
+export default function HealthVisitFinder({ session, onBook }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [selectedService, setSelectedService] = useState("");
@@ -77,6 +77,7 @@ export default function HealthVisitFinder({ session }) {
 
   const matchingSchedules = data.schedules.filter(
     (schedule) =>
+      schedule.remaining_slots > 0 &&
       matchingServiceIds.has(schedule.health_service_id) &&
       (!date || schedule.appointment_date === date)
   );
@@ -166,7 +167,16 @@ export default function HealthVisitFinder({ session }) {
                 <p className="center-detail">
                   {schedule.appointment_date} · {schedule.start_time}–{schedule.end_time} (PHT)
                 </p>
-                <p className="center-detail">Capacity per schedule: {schedule.max_slots}</p>
+                 <p className="center-detail">
+                  Remaining slots: {schedule.remaining_slots}
+                </p>
+                <button
+                  type="button"
+                  className="add-center-button"
+                  onClick={() => onBook(schedule.id)}
+                >
+                  Book Appointment
+                </button>
               </article>
             ))}
           </div>

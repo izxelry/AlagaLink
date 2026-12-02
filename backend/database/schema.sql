@@ -132,3 +132,23 @@ CREATE TABLE IF NOT EXISTS dependents (
     FOREIGN KEY (reviewed_by) REFERENCES users(id)
         ON DELETE RESTRICT
 );
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    schedule_id INT NOT NULL,
+    resident_id INT NOT NULL,
+    dependent_id INT NULL,
+    status ENUM('confirmed', 'cancelled', 'completed')
+        NOT NULL DEFAULT 'confirmed',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    KEY idx_appointments_schedule_status (schedule_id, status),
+    KEY idx_appointments_resident (resident_id),
+
+    FOREIGN KEY (schedule_id)
+        REFERENCES appointment_schedules(id) ON DELETE RESTRICT,
+    FOREIGN KEY (resident_id)
+        REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (dependent_id)
+        REFERENCES dependents(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;

@@ -75,7 +75,6 @@ function handleDatabaseError(error, res) {
 }
 
 // View appointment schedules
-
 router.get(
     "/",
     authorizeRoles("admin", "staff", "resident"),
@@ -98,6 +97,12 @@ router.get(
                         '%H:%i'
                     ) AS end_time,
                     aps.max_slots,
+                    GREATEST(0, aps.max_slots - (
+                        SELECT COUNT(*)
+                        FROM appointments a
+                        WHERE a.schedule_id = aps.id
+                          AND a.status IN ('confirmed', 'completed')
+                    )) AS remaining_slots,
                     aps.status,
                     hs.service_name,
                     hs.category,
@@ -143,7 +148,6 @@ router.get(
 );
 
 // Add appointment schedule
-
 router.post(
     "/",
     authorizeRoles("admin", "staff"),
@@ -197,7 +201,6 @@ router.post(
 );
 
 // Update appointment schedule
-
 router.put(
     "/:id",
     authorizeRoles("admin", "staff"),
@@ -255,7 +258,6 @@ router.put(
 );
 
 // Delete appointment schedule
-
 router.delete(
     "/:id",
     authorizeRoles("admin", "staff"),
