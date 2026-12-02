@@ -1,3 +1,4 @@
+import Dependents from "./Dependents";
 import HealthCenters from "./HealthCenters";
 import HealthServices from "./HealthServices";
 import AppointmentSchedules from "./AppointmentSchedules";
@@ -69,6 +70,7 @@ const dashboardConfig = {
       { label: "Health Centers", icon: Building2 },
       { label: "User Management", icon: UsersRound },
       { label: "Health Services", icon: HeartPulse },
+      { label: "Dependent Verification", icon: UsersRound },
       { label: "Appointment Schedules", icon: CalendarDays },
       { label: "System Settings", icon: Settings }
     ]
@@ -224,6 +226,8 @@ function Dashboard({ session, onLogout }) {
           <HealthServices session={session} />
         ) : activePage === "Appointment Schedules" ? (
           <AppointmentSchedules session={session} />
+        ) : ["My Dependents", "Dependent Verification"].includes(activePage) ? (
+          <Dependents session={session} />
         ) : (
           <section className="module-content">
             <h2>{activePage}</h2>

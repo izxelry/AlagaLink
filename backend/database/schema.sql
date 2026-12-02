@@ -114,3 +114,21 @@ CREATE TABLE IF NOT EXISTS appointment_schedules (
 
     CHECK (end_time > start_time)
 );
+
+CREATE TABLE IF NOT EXISTS dependents (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    resident_id INT NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    relationship VARCHAR(50) NOT NULL,
+    yellow_card_reference VARCHAR(80) NOT NULL,
+    status ENUM('pending', 'approved', 'rejected')
+        NOT NULL DEFAULT 'pending',
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    revision INT UNSIGNED NOT NULL DEFAULT 1,
+
+    FOREIGN KEY (resident_id) REFERENCES users(id)
+        ON DELETE RESTRICT,
+    FOREIGN KEY (reviewed_by) REFERENCES users(id)
+        ON DELETE RESTRICT
+);
