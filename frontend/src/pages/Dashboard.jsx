@@ -23,6 +23,7 @@ import MyAppointments from "./MyAppointments";
 import PatientTransport from "./PatientTransport";
 import TransportCoordination from "./TransportCoordination";
 import PatientQueue from "./PatientQueue";
+import MedicineRefills from "./MedicineRefills";
 
 import "./Dashboard.css";
 
@@ -38,6 +39,7 @@ const dashboardConfig = {
       { label: "My Dependents", icon: UsersRound },
       { label: "Patient Transport", icon: CarFront },
       { label: "Queue Status", icon: Clock },
+      { label: "Medicine Refills", icon: Pill },
       { label: "Follow-up Care", icon: ClipboardList }
     ]
   },
@@ -111,9 +113,9 @@ function Dashboard({ session, onLogout }) {
         }
 
         setProfile(data.user);
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setError(error.message);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message);
         }
       }
     }
@@ -248,6 +250,8 @@ function Dashboard({ session, onLogout }) {
           <PatientTransport session={session} />
         ) : ["Transport Requests", "Pickup Schedules", "Reconfirmation Requests"].includes(activePage) ? (
           <TransportCoordination session={session} page={activePage} />
+        ) : activePage === "Medicine Refills" ? (
+          <MedicineRefills session={session} />
         ) : ["Patient Queue", "Queue Status"].includes(activePage) ? (
           <PatientQueue session={session} />
         ) : (

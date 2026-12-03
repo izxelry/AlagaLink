@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS appointments (
         NOT NULL DEFAULT 'confirmed',
     queue_status ENUM('waiting', 'called', 'served') NULL,
     checked_in_at DATETIME NULL,
+    refill_status ENUM('ready', 'collected') NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     KEY idx_appointments_schedule_status (schedule_id, status),

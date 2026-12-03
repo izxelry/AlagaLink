@@ -13,6 +13,7 @@ const dependentRoutes = require("./routes/dependents");
 const appointmentRoutes = require("./routes/appointments");
 const transportRequestRoutes = require("./routes/transportRequests");
 const visitQueueRoutes = require("./routes/visitQueue");
+const medicineRefillRoutes = require("./routes/medicineRefills");
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use("/api/appointment-schedules", appointmentScheduleRoutes);
 app.use("/api/dependents", dependentRoutes);
 app.use("/api/transport-requests", transportRequestRoutes);
 app.use("/api/visit-queue", visitQueueRoutes);
+app.use("/api/medicine-refills", medicineRefillRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/appointments", (req, res, next) => {
     console.log("APPOINTMENTS HIT", req.method, req.originalUrl);
