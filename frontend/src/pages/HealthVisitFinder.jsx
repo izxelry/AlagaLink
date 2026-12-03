@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
+import VisitCalendar from "./VisitCalendar";
 import "./HealthCenters.css";
 
 const API_URL = "http://localhost:5000/api";
 
+const categoryLabels = {
+  medical: "Medical",
+  dental: "Dental",
+  medicine_refill: "Medicine Refill",
+  animal_bite_followup: "Animal Bite Follow-up"
+};
+
 function serviceKey(service) {
   const name = service.service_name.trim().replace(/\s+/g, " ").toLowerCase();
-  return `${service.category}:${name}`;
+  return JSON.stringify([service.category, name]);
 }
 
 async function getList(endpoint, token, signal) {
@@ -17,20 +25,20 @@ async function getList(endpoint, token, signal) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok || !Array.isArray(data)) {
-    throw new Error(data?.message || `Could not load ${endpoint}.`);
+    throw new Error(data?.message || `Could not load ${endpoint} (${response.status}).`);
   }
 
   return data;
 }
 
 export default function HealthVisitFinder({ session, onBook }) {
+  const token = session.token;
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [category, setCategory] = useState("");
   const [selectedService, setSelectedService] = useState("");
   const [selectedCenter, setSelectedCenter] = useState("");
   const [date, setDate] = useState("");
-
-  const token = session.token;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,40 +69,66 @@ export default function HealthVisitFinder({ session, onBook }) {
     return <p className="centers-empty">No active health services are listed.</p>;
   }
 
+  const categories = [...new Set(data.services.map((service) => service.category))];
   const serviceOptions = new Map();
   const centerOptions = new Map();
   const matchingServiceIds = new Set();
 
   for (const service of data.services) {
     const key = serviceKey(service);
-    serviceOptions.set(key, service.service_name);
+
+    if (!category || service.category === category) {
+      serviceOptions.set(key, service.service_name);
+    }
 
     if (key === selectedService) {
-      centerOptions.set(service.health_center_id, service.health_center_name);
-      matchingServiceIds.add(service.id);
+      centerOptions.set(String(service.health_center_id), service.health_center_name);
+      matchingServiceIds.add(String(service.id));
     }
   }
 
-  const matchingSchedules = data.schedules.filter(
-    (schedule) =>
-      schedule.remaining_slots > 0 &&
-      matchingServiceIds.has(schedule.health_service_id) &&
-      (!date || schedule.appointment_date === date)
+  const serviceSchedules = data.schedules.filter((schedule) =>
+    matchingServiceIds.has(String(schedule.health_service_id))
   );
 
-  const preferredSchedules = matchingSchedules.filter(
-    (schedule) => String(schedule.health_center_id) === selectedCenter
+  const calendarSchedules = serviceSchedules.filter((schedule) =>
+    String(schedule.health_center_id) === selectedCenter
   );
 
+  const openOnDate = serviceSchedules.filter((schedule) =>
+    schedule.appointment_date === date && Number(schedule.remaining_slots) > 0
+  );
+
+  const preferred = openOnDate.filter((schedule) =>
+    String(schedule.health_center_id) === selectedCenter
+  );
+
+  const showAlternatives = preferred.length === 0 && openOnDate.length > 0;
+  const results = showAlternatives ? openOnDate : preferred;
   const hasSelection = Boolean(selectedService && selectedCenter);
-  const showAlternatives =
-    hasSelection && preferredSchedules.length === 0 && matchingSchedules.length > 0;
-  const results = showAlternatives ? matchingSchedules : preferredSchedules;
 
   return (
     <section aria-label="Find a health visit">
       <div className="center-form-container">
         <div className="center-form-grid">
+          <label>
+            Service Category
+            <select
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setSelectedService("");
+                setSelectedCenter("");
+                setDate("");
+              }}
+            >
+              <option value="">All categories</option>
+              {categories.map((item) => (
+                <option key={item} value={item}>{categoryLabels[item] || item}</option>
+              ))}
+            </select>
+          </label>
+
           <label>
             Health Service
             <select
@@ -102,6 +136,7 @@ export default function HealthVisitFinder({ session, onBook }) {
               onChange={(event) => {
                 setSelectedService(event.target.value);
                 setSelectedCenter("");
+                setDate("");
               }}
             >
               <option value="">Select a service</option>
@@ -115,8 +150,11 @@ export default function HealthVisitFinder({ session, onBook }) {
             Preferred Health Center
             <select
               value={selectedCenter}
-              onChange={(event) => setSelectedCenter(event.target.value)}
               disabled={!selectedService}
+              onChange={(event) => {
+                setSelectedCenter(event.target.value);
+                setDate("");
+              }}
             >
               <option value="">Select a health center</option>
               {[...centerOptions].map(([id, name]) => (
@@ -124,37 +162,41 @@ export default function HealthVisitFinder({ session, onBook }) {
               ))}
             </select>
           </label>
-
-          <label>
-            Appointment Date (Optional)
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </label>
         </div>
       </div>
 
-      {!hasSelection && (
-        <p className="centers-empty">Select a service and health center to see schedules.</p>
+      {hasSelection ? (
+        <VisitCalendar
+          key={`${selectedService}:${selectedCenter}`}
+          schedules={calendarSchedules}
+          date={date}
+          onDateChange={setDate}
+        />
+      ) : (
+        <p className="centers-empty">Select a service and health center to see availability.</p>
       )}
 
-      {hasSelection && results.length === 0 && (
+      {hasSelection && !date && (
+        <p className="centers-empty">Select a date on the calendar to view timeslots.</p>
+      )}
+
+      {hasSelection && date && results.length === 0 && (
         <p className="centers-empty" role="status">
-          No open schedules match your search. Try a different date or clear the date filter.
+          No available timeslots for {date}. Choose another date.
         </p>
       )}
 
-      {results.length > 0 && (
+      {hasSelection && date && results.length > 0 && (
         <>
           <div className="centers-toolbar">
-            <h3>{showAlternatives ? "Schedules at Other Health Centers" : "Open Schedules"}</h3>
+            <h3>
+              {showAlternatives ? "Other Health Centers" : "Available Timeslots"} · {date}
+            </h3>
           </div>
 
           {showAlternatives && (
             <p className="center-detail" role="status">
-              Your preferred center has no open schedules matching this search.
+              No slots remain at your preferred center on this date. These centers offer the same service.
             </p>
           )}
 
@@ -165,10 +207,7 @@ export default function HealthVisitFinder({ session, onBook }) {
                 <p className="center-barangay">Barangay {schedule.barangay}</p>
                 <p className="center-detail">{schedule.service_name}</p>
                 <p className="center-detail">
-                  {schedule.appointment_date} · {schedule.start_time}–{schedule.end_time} (PHT)
-                </p>
-                 <p className="center-detail">
-                  Remaining slots: {schedule.remaining_slots}
+                  {schedule.start_time}–{schedule.end_time} PHT · {schedule.remaining_slots} slots left
                 </p>
                 <button
                   type="button"

@@ -25,6 +25,7 @@ import TransportCoordination from "./TransportCoordination";
 import PatientQueue from "./PatientQueue";
 import MedicineRefills from "./MedicineRefills";
 import PostVisitCare from "./PostVisitCare";
+import FacilityDirectory from "./FacilityDirectory";
 
 import "./Dashboard.css";
 
@@ -34,6 +35,7 @@ const dashboardConfig = {
     description: "Manage your healthcare visits and services.",
     menu: [
       { label: "Health Centers", icon: MapPin },
+      { label: "Facility Directory", icon: Building2 },
       { label: "Health Services", icon: HeartPulse },
       { label: "Find a Health Visit", icon: CalendarDays },
       { label: "My Appointments", icon: CalendarDays },
@@ -231,6 +233,8 @@ function Dashboard({ session, onLogout }) {
               ))}
             </div>
           </>
+        ) : activePage === "Facility Directory" ? (
+          <FacilityDirectory />
         ) : activePage === "Health Centers" ? (
           <HealthCenters session={session} />
         ) : activePage === "Health Services" ? (
