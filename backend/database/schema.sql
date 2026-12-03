@@ -157,3 +157,19 @@ CREATE TABLE IF NOT EXISTS appointments (
     FOREIGN KEY (dependent_id)
         REFERENCES dependents(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS post_visit_care (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    appointment_id INT NOT NULL,
+    recorded_by INT NOT NULL,
+    kind ENUM('follow_up', 'referral') NOT NULL,
+    follow_up_date DATE NULL,
+    referral_center_id INT NULL,
+    instructions VARCHAR(500) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    KEY idx_post_visit_appointment (appointment_id),
+    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE RESTRICT,
+    FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (referral_center_id) REFERENCES health_centers(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
