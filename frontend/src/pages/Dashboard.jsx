@@ -28,6 +28,7 @@ import MedicineRefills from "./MedicineRefills";
 import StaffAppointments from "./StaffAppointments";
 import { UserManagement, SystemSettings } from "./AdminTools";
 import SmartAssistant from "./SmartAssistant";
+import MedicalChatWidget from "../components/MedicalChatWidget";
 
 import "./Dashboard.css";
 
@@ -295,6 +296,8 @@ function Dashboard({ session, onLogout }) {
           renderModule()
         )}
       </main>
+
+      <MedicalChatWidget session={session} />
     </div>
   );
 }

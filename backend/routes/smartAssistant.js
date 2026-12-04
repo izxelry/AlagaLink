@@ -317,4 +317,119 @@ router.post(
     }
 );
 
+const chatUserLimit = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 20,
+    keyGenerator: (req) => String(req.user.id),
+    message: { message: "Please wait a moment before sending another message." }
+});
+
+const chatSharedLimit = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 120,
+    keyGenerator: () => "smart-assistant-chat",
+    message: { message: "The AI chat has reached its hourly limit. Please try again later." }
+});
+
+async function generateMedicalChatReply(message, history) {
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+        `${encodeURIComponent(model)}:generateContent`;
+
+    const contents = [];
+    for (const item of history) {
+        if (!item || typeof item.text !== "string") continue;
+        const text = item.text.trim().slice(0, 1000);
+        if (!text) continue;
+        contents.push({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [{ text }]
+        });
+    }
+    contents.push({ role: "user", parts: [{ text: message }] });
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": process.env.GEMINI_API_KEY
+        },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+            systemInstruction: {
+                parts: [{
+                    text: [
+                        "You are AlagaLink AI, a helpful, empathetic medical and health companion for Makati residents.",
+                        "Answer any medical, health, symptom, wellness, nutrition, first-aid, or medication question clearly, accurately, and in a friendly conversational tone.",
+                        "Match the user's language (English, Filipino, or Taglish).",
+                        "Keep answers concise and easy to understand (use short paragraphs or bullet points when helpful).",
+                        "If symptoms sound urgent or life-threatening (e.g., chest pain, severe bleeding, trouble breathing, stroke signs), clearly advise seeking immediate emergency care.",
+                        "For prescription dosages or formal diagnosis, include a brief reminder to confirm with a licensed doctor, while still giving helpful general medical information.",
+                        "If asked about AlagaLink features, mention relevant modules such as Find a Health Visit, Facility Directory, My Appointments, Medicine Refills, or Patient Transport."
+                    ].join(" ")
+                }]
+            },
+            contents
+        })
+    });
+
+    if (!response.ok) {
+        const error = new Error("Gemini chat request failed");
+        error.providerStatus = response.status;
+        throw error;
+    }
+
+    const result = await response.json();
+    const parts = result.candidates?.[0]?.content?.parts || [];
+    const reply = parts
+        .filter((part) => !part.thought && typeof part.text === "string")
+        .map((part) => part.text)
+        .join("")
+        .trim();
+
+    if (!reply) {
+        throw new Error("Empty Gemini chat response");
+    }
+
+    return reply;
+}
+
+router.post(
+    "/chat",
+    authenticateToken,
+    chatUserLimit,
+    chatSharedLimit,
+    async (req, res) => {
+        if (!process.env.GEMINI_API_KEY) {
+            return res.status(503).json({
+                message: "The AI provider is unavailable. Please try again later."
+            });
+        }
+
+        const rawMessage = typeof req.body?.message === "string"
+            ? req.body.message.trim()
+            : "";
+
+        if (!rawMessage || rawMessage.length > 1000) {
+            return res.status(400).json({
+                message: "Enter a message between 1 and 1000 characters."
+            });
+        }
+
+        const rawHistory = Array.isArray(req.body?.history)
+            ? req.body.history.slice(-10)
+            : [];
+
+        try {
+            const reply = await generateMedicalChatReply(rawMessage, rawHistory);
+            return res.json({ reply });
+        } catch (error) {
+            console.error("Smart assistant chat failed:", error.providerStatus || error.code || error.name);
+            return res.status(503).json({
+                message: "The AI provider is unavailable. Please try again later."
+            });
+        }
+    }
+);
+
 module.exports = router;
