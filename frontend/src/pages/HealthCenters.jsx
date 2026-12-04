@@ -13,7 +13,7 @@ import {
 
 import "./HealthCenters.css";
 
-const API_URL = "http://localhost:5000/api/health-centers";
+const API_URL = "/api/health-centers";
 
 const initialForm = {
   name: "",

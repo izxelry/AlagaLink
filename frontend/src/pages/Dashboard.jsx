@@ -100,7 +100,7 @@ function Dashboard({ session, onLogout }) {
     async function loadDashboard() {
       try {
         const response = await fetch(
-          `http://localhost:5000/api/dashboard/${session.user.role}`,
+          `/api/dashboard/${session.user.role}`,
           {
             headers: {
               Authorization: `Bearer ${session.token}`

@@ -15,7 +15,6 @@ const authLimiter = rateLimit({
 });
 
 // Register a resident
-
 router.post("/register", authLimiter, async (req, res) => {
     try {
         const { full_name, email, password } = req.body;
