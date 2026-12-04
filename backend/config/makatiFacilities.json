@@ -1,0 +1,162 @@
+[
+  {
+    "name": "Animal Bite Clinic (Makati City Hall)",
+    "barangay": "Poblacion",
+    "phone": "8870-1606",
+    "email": "MHDabtc@makati.gov.ph",
+    "address": "JP Rizal St., Brgy. Poblacion, Makati City",
+    "hours": "8:00 AM–4:00 PM"
+  },
+  {
+    "name": "Bangkal Health Center",
+    "barangay": "Bangkal",
+    "phone": "7001-5595",
+    "email": "ConsultsBangkal@makati.gov.ph",
+    "address": "1126 Rodrigues St., Bangkal",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Carmona Health Center",
+    "barangay": "Carmona",
+    "phone": "7000-1357",
+    "email": "ConsultsCarmona@makati.gov.ph",
+    "address": "3002 H. Santos St., Carmona",
+    "hours": "8:00 AM–4:00 PM"
+  },
+  {
+    "name": "Employee's Clinic (MCG Employee Only)",
+    "barangay": "Poblacion",
+    "phone": "8870-1612",
+    "email": "MHDEmployees@makati.gov.ph",
+    "address": "JP Rizal St., Poblacion",
+    "hours": "8:00 AM–4:00 PM"
+  },
+  {
+    "name": "Guadalupe Nuevo Health Center",
+    "barangay": "Guadalupe Nuevo",
+    "phone": "7001-9871",
+    "email": "ConsultsGuadNuevo@makati.gov.ph",
+    "address": "Nuestra Sra. de Guadalupe St., Guadalupe Nuevo",
+    "hours": "8:00 AM–4:00 PM"
+  },
+  {
+    "name": "Guadalupe Viejo Health Center",
+    "barangay": "Guadalupe Viejo",
+    "phone": "7001-9713",
+    "email": "ConsultsGuadViejo@makati.gov.ph",
+    "address": "Camia cor. Gumamela St., Guadalupe Viejo",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Kasilawan Health Center",
+    "barangay": "Kasilawan",
+    "phone": "7001-5517",
+    "email": "ConsultsKasilawan@makati.gov.ph",
+    "address": "2094 E. Pascua St., Kasilawan",
+    "hours": "8:00 AM–4:00 PM"
+  },
+  {
+    "name": "La Paz Health Center",
+    "barangay": "La Paz",
+    "phone": "7001-8953",
+    "email": "ConsultsLaPaz@makati.gov.ph",
+    "address": "815 Archimeded St., La Paz",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Olympia Health Center",
+    "barangay": "Olympia",
+    "phone": "7000-5106",
+    "email": "ConsultsOlympia@makati.gov.ph",
+    "address": "Fortuna St., Olympia",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Palanan Health Center",
+    "barangay": "Palanan",
+    "phone": "7002-0658",
+    "email": "ConsultsPalanan@makati.gov.ph",
+    "address": "4513 Casino St., Palanan",
+    "hours": "12:00 AM–11:59 PM"
+  },
+  {
+    "name": "Pinagkaisahan Health Center",
+    "barangay": "Pinagkaisahan",
+    "phone": "7000-3669",
+    "email": "ConsultPinagkaisahan@makati.gov.ph",
+    "address": "2886 Danilig cor. Tolentino St., Pinagkaisahan",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Pio PC (Barangay Hall)",
+    "barangay": "Pio del Pilar",
+    "phone": "7000-2141",
+    "email": "ConsultsPioPC@makati.gov.ph",
+    "address": "Washington St., Pio del Pilar",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Pio Rural Health Unit (RHU)",
+    "barangay": "Pio del Pilar",
+    "phone": "7000-7791",
+    "email": "Consultspiodelpilar@makati.gov.ph",
+    "address": "Apolinario cor. Arguilles St., Pio del Pilar",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Poblacion Health Center",
+    "barangay": "Poblacion",
+    "phone": "7000-1045",
+    "email": "ConsultsPoblacion@makati.gov.ph",
+    "address": "A. Mabini St., Poblacion",
+    "hours": "8:00 AM–5:01 PM"
+  },
+  {
+    "name": "San Antonio Health Center",
+    "barangay": "San Antonio",
+    "phone": "7000-1579",
+    "email": "ConsultsSanAntonio@makati.gov.ph",
+    "address": "8456 Mayapis St., San Antonio",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "San Isidro Health Center",
+    "barangay": "San Isidro",
+    "phone": "7001-9215",
+    "email": "ConsultsSanIsidro@makati.gov.ph",
+    "address": "2607 Guatemata St., San Isidro",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Santa Cruz Health Center",
+    "barangay": "Santa Cruz",
+    "phone": "7002-0518",
+    "email": "ConsultsStaCruz@makati.gov.ph",
+    "address": "Yague St., Sta. Cruz",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Singkamas Health Center",
+    "barangay": "Singkamas",
+    "phone": "7002-0545",
+    "email": "ConsultsSingkamas@makati.gov.ph",
+    "address": "3816 F. Nazario St., Singkamas",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Tejeros Health Center",
+    "barangay": "Tejeros",
+    "phone": "7001-9583",
+    "email": "ConsultsTejeros@makati.gov.ph",
+    "address": "2903 H. Santos St., Tejeros",
+    "hours": "8:00 AM–5:00 PM"
+  },
+  {
+    "name": "Valenzuela Health Center",
+    "barangay": "Valenzuela",
+    "phone": "09562234255",
+    "email": "ConsultsValenzuela@makati.gov.ph",
+    "address": "Baler St., Barangay Valenzuela, Makati City",
+    "hours": "8:00 AM–5:00 PM"
+  }
+]

@@ -26,6 +26,7 @@ import PatientQueue from "./PatientQueue";
 import MedicineRefills from "./MedicineRefills";
 import StaffAppointments from "./StaffAppointments";
 import { UserManagement, SystemSettings } from "./AdminTools";
+import SmartAssistant from "./SmartAssistant";
 
 import "./Dashboard.css";
 
@@ -37,6 +38,7 @@ const dashboardConfig = {
       { label: "Facility Directory", icon: Building2 },
       { label: "Health Services", icon: HeartPulse },
       { label: "Find a Health Visit", icon: CalendarDays },
+      { label: "Ask AlagaLink", icon: ClipboardList },
       { label: "My Appointments", icon: CalendarDays },
       { label: "My Dependents", icon: UsersRound },
       { label: "Patient Transport", icon: CarFront },
@@ -168,6 +170,14 @@ function Dashboard({ session, onLogout }) {
 
       case "System Settings":
         return <SystemSettings session={session} />;
+
+      case "Ask AlagaLink":
+        return (
+          <SmartAssistant
+            session={session}
+            onOpenBooking={() => setActivePage("Find a Health Visit")}
+          />
+        );
 
       default:
         return (

@@ -17,6 +17,7 @@ const visitQueueRoutes = require("./routes/visitQueue");
 const medicineRefillRoutes = require("./routes/medicineRefills");
 const postVisitCareRoutes = require("./routes/postVisitCare");
 const portalToolsRoutes = require("./routes/portalTools");
+const smartAssistantRoutes = require("./routes/smartAssistant");
 
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
@@ -39,6 +40,7 @@ app.use("/api/transport-requests", transportRequestRoutes);
 app.use("/api/visit-queue", visitQueueRoutes);
 app.use("/api/medicine-refills", medicineRefillRoutes);
 app.use("/api/post-visit-care", postVisitCareRoutes);
+app.use("/api/smart-assistant", smartAssistantRoutes);
 
 app.get("/api/health", async (req, res) => {
     try {
