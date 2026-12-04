@@ -47,21 +47,27 @@ router.get("/users", authorizeRoles("admin"), async (req, res, next) => {
 router.patch("/users/:id/role", authorizeRoles("admin"), async (req, res, next) => {
     const id = Number(req.params.id);
     const role = req.body?.role;
-    const roles = ["resident", "staff", "transport_coordinator"];
+    const roles = ["resident", "staff", "transport_coordinator", "admin"];
 
     if (!Number.isInteger(id) || id < 1 || id > 2147483647 || !roles.includes(role)) {
         return res.status(400).json({ message: "Select a valid account and role." });
     }
 
+    if (id === req.user.id && role !== "admin") {
+        return res.status(409).json({
+            message: "You cannot remove your own administrator role."
+        });
+    }
+
     try {
         const [result] = await db.execute(
-            "UPDATE users SET role = ? WHERE id = ? AND role <> 'admin'",
+            "UPDATE users SET role = ? WHERE id = ?",
             [role, id]
         );
 
         if (result.affectedRows === 0) {
-            return res.status(409).json({
-                message: "The account is unavailable or its role was already set."
+            return res.status(404).json({
+                message: "The account was not found."
             });
         }
 

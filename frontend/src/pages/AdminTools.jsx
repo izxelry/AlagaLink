@@ -80,13 +80,14 @@ export function UserManagement({ session }) {
             <tbody>
               {users.map((user) => {
                 const selectedRole = drafts[user.id] || user.role;
+                const isSelf = session.user?.id === user.id;
 
                 return (
                   <tr key={user.id}>
                     <th scope="row">{user.full_name}</th>
                     <td>{user.email}</td>
                     <td>
-                      {user.role === "admin" ? roles.admin : (
+                      {isSelf ? roles[user.role] : (
                         <select
                           value={selectedRole}
                           disabled={busy}
@@ -96,14 +97,14 @@ export function UserManagement({ session }) {
                             setDrafts((current) => ({ ...current, [user.id]: value }));
                           }}
                         >
-                          {Object.entries(roles).filter(([role]) => role !== "admin").map(([role, label]) => (
+                          {Object.entries(roles).map(([role, label]) => (
                             <option key={role} value={role}>{label}</option>
                           ))}
                         </select>
                       )}
                     </td>
                     <td>
-                      {user.role !== "admin" && (
+                      {!isSelf && (
                         <button
                           type="button"
                           className="add-center-button"
