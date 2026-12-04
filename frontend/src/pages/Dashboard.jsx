@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_BASE_URL } from "../api/config";
 import {
   HeartPulse,
   LayoutDashboard,
@@ -97,7 +98,7 @@ function Dashboard({ session, onLogout }) {
 
     async function loadDashboard() {
       try {
-        const response = await fetch(`http://localhost:5000/api/dashboard/${role}`, {
+        const response = await fetch(`${API_BASE_URL}/dashboard/${role}`, {
           headers: {
             Authorization: `Bearer ${token}`
           },

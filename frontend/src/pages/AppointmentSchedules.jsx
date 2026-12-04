@@ -15,8 +15,9 @@ import {
 import "./HealthCenters.css";
 import "./HealthServices.css";
 import "./AppointmentSchedules.css";
+import { API_BASE_URL } from "../api/config";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = API_BASE_URL;
 
 const initialForm = {
   health_service_id: "",
