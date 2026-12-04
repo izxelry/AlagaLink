@@ -1,8 +1,9 @@
 .assistant-chat-page {
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 16px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--surface-border);
+  border-radius: 20px;
+  box-shadow: var(--surface-shadow);
   display: flex;
   flex-direction: column;
   height: calc(100vh - 170px);
@@ -11,7 +12,7 @@
 }
 
 .assistant-chat-header {
-  background: #0f766e;
+  background: linear-gradient(135deg, #0a2540 0%, #0d3b66 60%, #0ea5e9 100%);
   color: #ffffff;
   padding: 16px 20px;
   display: flex;
@@ -31,7 +32,7 @@
   height: 42px;
   border-radius: 50%;
   background: #ffffff;
-  color: #0f766e;
+  color: #0d3b66;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -47,7 +48,7 @@
 .assistant-chat-brand p {
   margin: 2px 0 0;
   font-size: 12.5px;
-  color: #ccfbf1;
+  color: #bae6fd;
 }
 
 .assistant-chat-messages {
@@ -80,7 +81,7 @@
 
 .assistant-chat-bubble.user {
   align-self: flex-end;
-  background: #0f766e;
+  background: #0d3b66;
   color: #ffffff;
   border-bottom-right-radius: 4px;
 }
@@ -105,17 +106,17 @@
 
 .assistant-example-chip {
   background: #ffffff;
-  color: #0f766e;
-  border: 1px solid #99f6e4;
+  color: #0d3b66;
+  border: 1px solid #bae6fd;
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .assistant-example-chip:hover {
-  background: #f0fdfa;
+  background: #e0f2fe;
 }
 
 .assistant-chat-attachments {
@@ -171,8 +172,8 @@
 }
 
 .assistant-chat-input-bar input:focus {
-  border-color: #0f766e;
-  box-shadow: 0 0 0 2px #ccfbf1;
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 2px #dff2fe;
 }
 
 .assistant-chat-send {
@@ -180,7 +181,7 @@
   height: 42px;
   border: none;
   border-radius: 10px;
-  background: #0f766e;
+  background: #0d3b66;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -190,7 +191,7 @@
 }
 
 .assistant-chat-send:hover:not(:disabled) {
-  background: #115e59;
+  background: #0a2c4d;
 }
 
 .assistant-chat-send:disabled {

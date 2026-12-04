@@ -10,11 +10,11 @@
 .service-category {
   display: inline-block;
   font-size: 12px;
-  font-weight: 600;
-  color: #0f766e;
-  background: #f0fdfa;
-  padding: 6px 10px;
-  border-radius: 6px;
+  font-weight: 700;
+  color: #0d3b66;
+  background: #e0f2fe;
+  padding: 6px 12px;
+  border-radius: 999px;
   margin-bottom: 14px;
 }
 
@@ -41,6 +41,6 @@
 }
 
 .service-description-field textarea:focus {
-  outline: 2px solid #99f6e4;
-  border-color: #0f766e;
+  outline: 2px solid #bae6fd;
+  border-color: #0ea5e9;
 }

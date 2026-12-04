@@ -1,9 +1,13 @@
 .visit-panel {
-  background: #fff;
-  border: 1px solid #d6e6e1;
-  border-radius: 16px;
-  padding: 1rem;
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--surface-border);
+  border-radius: 20px;
+  padding: 1.15rem;
   margin-bottom: 1.25rem;
+  box-shadow: var(--surface-shadow);
+  animation: cardReveal 0.4s ease both;
 }
 
 .visit-toolbar,
@@ -21,11 +25,12 @@
 }
 
 .visit-controls button {
-  border: 1px solid #b9d5cd;
+  border: 1px solid #bae6fd;
   background: #fff;
-  color: #144d43;
-  padding: 0.55rem 0.75rem;
-  border-radius: 8px;
+  color: #0d3b66;
+  padding: 0.55rem 0.85rem;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
 .visit-legend {
@@ -68,7 +73,7 @@
 }
 
 .visit-day[aria-pressed="true"] {
-  outline: 2px solid #145c50;
+  outline: 2px solid #0d3b66;
   outline-offset: -3px;
 }
 

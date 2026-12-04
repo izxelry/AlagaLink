@@ -7,8 +7,8 @@
 }
 
 .schedule-status.open {
-  background: #dcfce7;
-  color: #166534;
+  background: #dbeafe;
+  color: #1e40af;
 }
 
 .schedule-status.closed {
@@ -22,10 +22,10 @@
   gap: 12px;
   padding: 16px;
   margin-top: 20px;
-  background: #f0fdfa;
-  border: 1px solid #ccfbf1;
-  border-radius: 10px;
-  color: #0f766e;
+  background: #eef6fc;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  color: #0d3b66;
 }
 
 .schedule-capacity strong {

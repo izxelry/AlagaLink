@@ -56,13 +56,13 @@
 }
 
 .theme-option:hover {
-  border-color: #0f766e;
+  border-color: #0ea5e9;
 }
 
 .theme-option.active {
-  border-color: #0f766e;
-  background: #f0fdfa;
-  color: #0f766e;
+  border-color: #0d3b66;
+  background: #e0f2fe;
+  color: #0d3b66;
 }
 
 .theme-option strong {
@@ -119,7 +119,7 @@
 }
 
 .toggle-pill.on {
-  background: #0f766e;
+  background: #0d3b66;
 }
 
 .toggle-pill.danger.on {
@@ -207,9 +207,9 @@
 }
 
 [data-theme="dark"] .theme-option.active {
-  background: #0f3d38;
-  border-color: #2dd4bf;
-  color: #5eead4;
+  background: rgba(14, 165, 233, 0.16);
+  border-color: #38bdf8;
+  color: #7dd3fc;
 }
 
 [data-theme="dark"] .settings-secondary-btn {
