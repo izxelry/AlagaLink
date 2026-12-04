@@ -2,7 +2,7 @@ import { useState } from "react";
 import { HeartPulse, ArrowLeft } from "lucide-react";
 import "./AuthPage.css";
 
-const API_URL = "/api/auth";
+const API_URL = "http://localhost:5000/api/auth";
 
 function AuthPage({ onBack, onLogin }) {
   const [isRegister, setIsRegister] = useState(false);

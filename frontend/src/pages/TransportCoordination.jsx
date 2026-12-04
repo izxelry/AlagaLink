@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./HealthCenters.css";
 
-const API_URL = "/api/transport-requests";
+const API_URL = "http://localhost:5000/api/transport-requests";
 
 const labels = {
   pending: "Pending",

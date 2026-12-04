@@ -1,4 +1,4 @@
-const API_URL = " /api";
+const API_URL = "http://localhost:5000/api";
 
 export async function visitApi(token, path, options = {}) {
   const response = await fetch(`${API_URL}/${path}`, {
