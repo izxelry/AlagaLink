@@ -230,82 +230,44 @@ router.post(
             return res.status(503).json({ message: "The assistant is not configured yet." });
         }
 
+        const history = Array.isArray(req.body?.history)
+            ? req.body.history.slice(-10)
+            : [];
+
         try {
-            const query = await classifyQuestion(question);
-            const tl = query.language === "tl";
-            const reply = (message, facilities = [], slots = []) =>
-                res.json({ message, facilities, slots });
+            const [aiReply, query] = await Promise.all([
+                generateMedicalChatReply(question, history),
+                classifyQuestion(question).catch(() => null)
+            ]);
 
-            if (query.intent === "urgent") {
-                return reply(tl
-                    ? "Kung emergency o kailangan ng agarang tulong, tumawag sa emergency services o pumunta sa pinakamalapit na emergency department. Huwag maghintay ng online appointment."
-                    : "If this is an emergency or you need immediate help, contact emergency services or go to the nearest emergency department. Do not wait for an online appointment.");
-            }
+            let facilities = [];
+            let slots = [];
 
-            if (query.intent === "new_bite") {
-                const clinics = directory.filter((facility) =>
+            if (query && query.intent === "new_bite" && /\b(bite|kagat|nakagat|rabies|dog|aso|cat|pusa|scratch|kalmot)\b/i.test(question)) {
+                facilities = directory.filter((facility) =>
                     facility.name.startsWith("Animal Bite Clinic")
                 );
-
-                return reply(tl
-                    ? "Magpatingin agad para ma-assess ang kagat. Narito ang Animal Bite Clinic sa directory. Kung hindi ka nila agad ma-assess, humingi ng agarang tulong sa ibang health facility. Huwag maghintay ng routine follow-up slot."
-                    : "Seek prompt medical assessment for the bite. Here is the Animal Bite Clinic listed in the directory. If it cannot assess you promptly, seek care at another health facility. Do not wait for a routine follow-up slot.",
-                clinics);
-            }
-
-            if (query.intent === "medical_advice") {
-                const aiReply = await generateMedicalChatReply(question, []);
-                return reply(aiReply);
-            }
-
-            if (query.intent === "faq" && query.faqTopic) {
-                return reply(faq[query.faqTopic][query.language]);
-            }
-
-            if (query.intent === "hours") {
-                if (!query.afterTime && !query.barangay) {
-                    return reply(tl
-                        ? "Anong barangay o oras ang gusto mong hanapin? Halimbawa: 'Anong center ang bukas lampas 5 PM?'"
-                        : "Which barangay or closing time should I check? For example, 'Which centers are listed as closing after 5 PM?'");
-                }
-
+            } else if (query && query.intent === "hours" && (query.afterTime || query.barangay)) {
                 const cutoff = query.afterTime ? minutesFrom24Hour(query.afterTime) : null;
-                const facilities = directory.filter((facility) => {
+                facilities = directory.filter((facility) => {
                     if (query.barangay && facility.barangay !== query.barangay) return false;
                     if (/employee only/i.test(facility.name)) return false;
                     const closing = listedClosingTime(facility.hours);
                     return cutoff === null || (closing !== null && closing > cutoff);
                 });
-
-                return reply(facilities.length
-                    ? (tl
-                        ? "Ito ang tugma sa nakalistang oras sa directory. Kumpirmahin muna ang oras para sa araw ng pagbisita."
-                        : "These facilities match the directory’s listed hours. Confirm the hours for your visit date with the facility.")
-                    : (tl
-                        ? "Walang tugma sa nakalistang oras. Subukan ang ibang barangay o oras."
-                        : "No facilities match those listed hours. Try a different barangay or time."),
-                facilities);
-            }
-
-            if (query.intent === "search" && (query.category || query.barangay || query.serviceTerm)) {
-                const slots = await findSlots(query);
+            } else if (query && query.intent === "search" && (query.category || query.barangay || query.serviceTerm)) {
+                slots = await findSlots(query);
                 const matchingNames = new Set(slots.map((slot) => slot.facility_name));
-                const facilities = directory.filter((facility) =>
+                facilities = directory.filter((facility) =>
                     matchingNames.has(facility.name)
                 );
-
-                return reply(slots.length
-                    ? (tl
-                        ? "May mga bakanteng oras sa AlagaLink. Buksan ang Find a Health Visit para mag-book."
-                        : "These matching slots currently have availability in AlagaLink. Open Find a Health Visit to book.")
-                    : (tl
-                        ? "Walang bakanteng slot na tugma ngayon. Subukan ang ibang barangay o mas pangkalahatang serbisyo."
-                        : "There are no matching open slots right now. Try a different barangay or a broader service."),
-                facilities, slots);
             }
 
-            const aiReply = await generateMedicalChatReply(question, []);
-            return reply(aiReply);
+            return res.json({
+                message: aiReply,
+                facilities,
+                slots
+            });
         } catch (error) {
             console.error("Smart assistant request failed:", error.providerStatus || error.code || error.name);
             return res.status(503).json({

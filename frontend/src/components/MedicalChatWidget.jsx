@@ -8,6 +8,16 @@ const INITIAL_MESSAGE = {
   text: "Hi! I'm AlagaLink AI, your medical & health companion. Ask me anything about symptoms, health, wellness, or Makati health services."
 };
 
+function renderFormattedText(text) {
+  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
 export default function MedicalChatWidget({ session }) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -96,7 +106,7 @@ export default function MedicalChatWidget({ session }) {
                   msg.role === "user" ? "user" : "assistant"
                 }`}
               >
-                {msg.text}
+                {renderFormattedText(msg.text)}
               </div>
             ))}
 
