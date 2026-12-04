@@ -41,16 +41,16 @@ export default function SmartAssistant({ session, onOpenBooking }) {
     <section aria-label="Ask AlagaLink">
       <div className="center-form-container">
         <p className="center-detail">
-          Ask about AlagaLink services, facilities, hours, or booking in English,
-          Filipino, or Taglish.
+          Ask about medical concerns, symptoms, wellness, AlagaLink services,
+          facilities, hours, or booking in English, Filipino, or Taglish.
         </p>
         <p className="center-detail">
           Your question is sent to Google Gemini. Leave out names, addresses,
           Yellow Card numbers, and medical records.
         </p>
         <p className="center-detail">
-          For facility and booking guidance only. For an emergency, contact
-          emergency services or go to the nearest emergency department.
+          For an emergency, contact emergency services or go to the nearest
+          emergency department.
         </p>
 
         <form onSubmit={ask}>
@@ -105,7 +105,9 @@ export default function SmartAssistant({ session, onOpenBooking }) {
               <p className="center-error" role="alert">{error}</p>
             ) : (
               <>
-                <p><strong>AlagaLink:</strong> {answer.message}</p>
+                <p style={{ whiteSpace: "pre-wrap" }}>
+                  <strong>AlagaLink:</strong> {answer.message}
+                </p>
 
                 {answer.facilities.length > 0 && (
                   <div className="health-center-grid">

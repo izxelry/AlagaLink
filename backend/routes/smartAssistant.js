@@ -254,9 +254,8 @@ router.post(
             }
 
             if (query.intent === "medical_advice") {
-                return reply(tl
-                    ? "Makakatulong ako sa paghahanap ng facility o serbisyo. Para sa diagnosis, gamot, o dosage, kumonsulta sa health professional."
-                    : "I can help find a facility or service. Ask a qualified health professional about diagnosis, medication, or dosage.");
+                const aiReply = await generateMedicalChatReply(question, []);
+                return reply(aiReply);
             }
 
             if (query.intent === "faq" && query.faqTopic) {
@@ -305,9 +304,8 @@ router.post(
                 facilities, slots);
             }
 
-            return reply(tl
-                ? "Anong serbisyo o barangay ang hinahanap mo? Halimbawa: 'May dental checkup ba sa Poblacion?'"
-                : "Which service or barangay are you looking for? For example, 'Are there dental slots in Poblacion?'");
+            const aiReply = await generateMedicalChatReply(question, []);
+            return reply(aiReply);
         } catch (error) {
             console.error("Smart assistant request failed:", error.providerStatus || error.code || error.name);
             return res.status(503).json({
