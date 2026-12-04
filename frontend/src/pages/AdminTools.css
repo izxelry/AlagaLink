@@ -1,0 +1,232 @@
+.settings-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 960px;
+}
+
+.settings-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.settings-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.settings-card-subtitle {
+  font-size: 13px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.theme-switcher {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.theme-option:hover {
+  border-color: #0f766e;
+}
+
+.theme-option.active {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.theme-option strong {
+  display: block;
+  font-size: 14px;
+}
+
+.theme-option span {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.settings-toggle-info strong {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.settings-toggle-info span {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.toggle-pill {
+  position: relative;
+  width: 48px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: #cbd5e1;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.toggle-pill.on {
+  background: #0f766e;
+}
+
+.toggle-pill.danger.on {
+  background: #dc2626;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.toggle-pill.on .toggle-knob {
+  transform: translateX(22px);
+}
+
+.settings-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.settings-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-secondary-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.settings-secondary-btn.danger {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.settings-secondary-btn.danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+[data-theme="dark"] .settings-card {
+  background: #111827;
+  border-color: #1f2937;
+}
+
+[data-theme="dark"] .settings-card-title,
+[data-theme="dark"] .settings-toggle-info strong,
+[data-theme="dark"] .theme-option strong {
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .settings-card-subtitle,
+[data-theme="dark"] .settings-toggle-info span,
+[data-theme="dark"] .theme-option span {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .theme-option,
+[data-theme="dark"] .settings-toggle-row {
+  background: #0f172a;
+  border-color: #1f2937;
+}
+
+[data-theme="dark"] .theme-option.active {
+  background: #0f3d38;
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+[data-theme="dark"] .settings-secondary-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .settings-secondary-btn:hover:not(:disabled) {
+  background: #334155;
+}
+
+[data-theme="dark"] .settings-secondary-btn.danger {
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+[data-theme="dark"] .settings-secondary-btn.danger:hover:not(:disabled) {
+  background: #450a0a;
+}

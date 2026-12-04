@@ -52,6 +52,7 @@ const dashboardConfig = {
     title: "Health Center Staff Portal",
     description: "Manage health services and patient visits.",
     menu: [
+      { label: "Facility Directory", icon: Building2 },
       { label: "Health Services", icon: HeartPulse },
       { label: "Appointment Schedules", icon: CalendarDays },
       { label: "Patient Appointments", icon: ClipboardList },
@@ -65,6 +66,7 @@ const dashboardConfig = {
     title: "Transport Coordinator Portal",
     description: "Coordinate scheduled patient transportation.",
     menu: [
+      { label: "Facility Directory", icon: Building2 },
       { label: "Transport Requests", icon: CarFront },
       { label: "Pickup Schedules", icon: CalendarDays },
       { label: "Reconfirmation Requests", icon: ClipboardList }
@@ -130,9 +132,9 @@ function Dashboard({ session, onLogout }) {
   function renderModule() {
     switch (activePage) {
       case "Facility Directory":
-        return role === "admin"
-          ? <HealthCenters session={session} />
-          : <FacilityDirectory />;
+        return role === "resident"
+          ? <FacilityDirectory />
+          : <HealthCenters session={session} />;
 
       case "Health Services":
         return <HealthServices session={session} />;

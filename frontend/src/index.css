@@ -13,6 +13,7 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   background-color: #ffffff;
   color: #0f172a;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 a {
@@ -23,4 +24,109 @@ a {
 button {
   font-family: inherit;
   cursor: pointer;
-} 
+}
+
+[data-theme="dark"] body {
+  background-color: #0b1120;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .dashboard-layout {
+  background: #0b1120;
+}
+
+[data-theme="dark"] .sidebar {
+  background: #111827;
+  border-right-color: #1f2937;
+}
+
+[data-theme="dark"] .sidebar-brand {
+  color: #2dd4bf;
+}
+
+[data-theme="dark"] .sidebar-role,
+[data-theme="dark"] .dashboard-header p,
+[data-theme="dark"] .user-details span,
+[data-theme="dark"] .center-detail,
+[data-theme="dark"] .centers-empty {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .sidebar-menu button {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .sidebar-menu button:hover {
+  background: #132a2e;
+  color: #2dd4bf;
+}
+
+[data-theme="dark"] .sidebar-menu button.active {
+  background: #0f3d38;
+  color: #5eead4;
+}
+
+[data-theme="dark"] .logout-button:hover {
+  background: #3b1219;
+}
+
+[data-theme="dark"] .dashboard-header h2,
+[data-theme="dark"] .user-details strong,
+[data-theme="dark"] .stat-card h3,
+[data-theme="dark"] .module-panel h3,
+[data-theme="dark"] .health-center-card h3,
+[data-theme="dark"] .center-form-header h2,
+[data-theme="dark"] .visit-table th,
+[data-theme="dark"] .visit-table td {
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .module-panel,
+[data-theme="dark"] .health-center-card,
+[data-theme="dark"] .center-form-container,
+[data-theme="dark"] .visit-panel,
+[data-theme="dark"] .center-search {
+  background: #111827;
+  border-color: #1f2937;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .center-search input,
+[data-theme="dark"] .center-form-grid input,
+[data-theme="dark"] .center-form-grid select,
+[data-theme="dark"] .center-form-grid textarea,
+[data-theme="dark"] .visit-table select,
+[data-theme="dark"] .visit-panel input,
+[data-theme="dark"] .visit-panel select,
+[data-theme="dark"] .visit-panel textarea {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .center-form-grid label {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .cancel-center-button,
+[data-theme="dark"] .edit-center-button {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .visit-table thead th {
+  background: #0f172a;
+  border-bottom-color: #1f2937;
+}
+
+[data-theme="dark"] .visit-table tbody tr {
+  border-bottom-color: #1f2937;
+}
+
+[data-theme="dark"] .stat-icon,
+[data-theme="dark"] .center-icon {
+  background: #0f3d38;
+  color: #5eead4;
+}

@@ -77,33 +77,199 @@ router.patch("/users/:id/role", authorizeRoles("admin"), async (req, res, next) 
     }
 });
 
-router.get("/settings", authorizeRoles("resident", "admin"), async (req, res, next) => {
+const DEFAULT_SETTINGS = {
+    site_name: "AlagaLink",
+    support_email: "support@alagalink.ph",
+    support_phone: "(02) 8870-1600",
+    booking_notice: "",
+    allow_registration: true,
+    allow_transport_requests: true,
+    require_dependent_approval: true,
+    maintenance_mode: false,
+    max_active_bookings_per_resident: 3,
+    default_theme: "light"
+};
+
+let appSettingsReadyPromise = null;
+
+function ensureAppSettingsTable() {
+    if (!appSettingsReadyPromise) {
+        appSettingsReadyPromise = db.execute(`
+            CREATE TABLE IF NOT EXISTS app_settings (
+                id INT PRIMARY KEY DEFAULT 1,
+                site_name VARCHAR(120) NOT NULL DEFAULT 'AlagaLink',
+                support_email VARCHAR(255) NOT NULL DEFAULT 'support@alagalink.ph',
+                support_phone VARCHAR(30) NOT NULL DEFAULT '(02) 8870-1600',
+                booking_notice VARCHAR(500) NOT NULL DEFAULT '',
+                allow_registration TINYINT(1) NOT NULL DEFAULT 1,
+                allow_transport_requests TINYINT(1) NOT NULL DEFAULT 1,
+                require_dependent_approval TINYINT(1) NOT NULL DEFAULT 1,
+                maintenance_mode TINYINT(1) NOT NULL DEFAULT 0,
+                max_active_bookings_per_resident INT NOT NULL DEFAULT 3,
+                default_theme ENUM('light', 'dark') NOT NULL DEFAULT 'light',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB
+        `)
+            .then(() => db.execute("INSERT IGNORE INTO app_settings (id) VALUES (1)"))
+            .catch((err) => {
+                appSettingsReadyPromise = null;
+                throw err;
+            });
+    }
+    return appSettingsReadyPromise;
+}
+
+function formatSettings(row) {
+    if (!row) return { ...DEFAULT_SETTINGS };
+    return {
+        site_name: row.site_name || DEFAULT_SETTINGS.site_name,
+        support_email: row.support_email ?? DEFAULT_SETTINGS.support_email,
+        support_phone: row.support_phone ?? DEFAULT_SETTINGS.support_phone,
+        booking_notice: row.booking_notice ?? "",
+        allow_registration: Boolean(row.allow_registration),
+        allow_transport_requests: Boolean(row.allow_transport_requests),
+        require_dependent_approval: Boolean(row.require_dependent_approval),
+        maintenance_mode: Boolean(row.maintenance_mode),
+        max_active_bookings_per_resident: Number(row.max_active_bookings_per_resident) || 3,
+        default_theme: row.default_theme === "dark" ? "dark" : "light",
+        updated_at: row.updated_at || null
+    };
+}
+
+router.get("/settings", authorizeRoles("resident", "staff", "transport_coordinator", "admin"), async (req, res, next) => {
     try {
+        await ensureAppSettingsTable();
         const [[settings]] = await db.execute(
-            "SELECT booking_notice FROM app_settings WHERE id = 1"
+            `SELECT site_name, support_email, support_phone, booking_notice,
+                    allow_registration, allow_transport_requests,
+                    require_dependent_approval, maintenance_mode,
+                    max_active_bookings_per_resident, default_theme, updated_at
+             FROM app_settings WHERE id = 1`
         );
-        res.json(settings || { booking_notice: "" });
+        res.json(formatSettings(settings));
     } catch (error) {
         next(error);
     }
 });
 
 router.patch("/settings", authorizeRoles("admin"), async (req, res, next) => {
-    const notice = req.body?.booking_notice;
+    const body = req.body || {};
+    const siteName = typeof body.site_name === "string" ? body.site_name.trim() : DEFAULT_SETTINGS.site_name;
+    const supportEmail = typeof body.support_email === "string" ? body.support_email.trim() : DEFAULT_SETTINGS.support_email;
+    const supportPhone = typeof body.support_phone === "string" ? body.support_phone.trim() : DEFAULT_SETTINGS.support_phone;
+    const notice = typeof body.booking_notice === "string" ? body.booking_notice.trim() : "";
+    const maxBookings = Number(body.max_active_bookings_per_resident ?? DEFAULT_SETTINGS.max_active_bookings_per_resident);
+    const defaultTheme = body.default_theme === "dark" ? "dark" : "light";
 
-    if (typeof notice !== "string" || notice.trim().length > 500) {
+    if (!siteName || siteName.length > 120) {
+        return res.status(400).json({ message: "Portal name must be between 1 and 120 characters." });
+    }
+    if (supportEmail && (supportEmail.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail))) {
+        return res.status(400).json({ message: "Enter a valid support email address." });
+    }
+    if (supportPhone.length > 30) {
+        return res.status(400).json({ message: "Support phone number must be 30 characters or fewer." });
+    }
+    if (notice.length > 500) {
         return res.status(400).json({ message: "Use up to 500 characters for the booking notice." });
     }
+    if (!Number.isInteger(maxBookings) || maxBookings < 1 || maxBookings > 20) {
+        return res.status(400).json({ message: "Max active bookings per resident must be between 1 and 20." });
+    }
+
+    const allowRegistration = body.allow_registration !== undefined ? Boolean(body.allow_registration) : DEFAULT_SETTINGS.allow_registration;
+    const allowTransport = body.allow_transport_requests !== undefined ? Boolean(body.allow_transport_requests) : DEFAULT_SETTINGS.allow_transport_requests;
+    const requireDependentApproval = body.require_dependent_approval !== undefined ? Boolean(body.require_dependent_approval) : DEFAULT_SETTINGS.require_dependent_approval;
+    const maintenanceMode = body.maintenance_mode !== undefined ? Boolean(body.maintenance_mode) : DEFAULT_SETTINGS.maintenance_mode;
 
     try {
+        await ensureAppSettingsTable();
         await db.execute(
-            `INSERT INTO app_settings (id, booking_notice)
-             VALUES (1, ?)
-             ON DUPLICATE KEY UPDATE booking_notice = ?`,
-            [notice.trim(), notice.trim()]
+            `UPDATE app_settings
+             SET site_name = ?,
+                 support_email = ?,
+                 support_phone = ?,
+                 booking_notice = ?,
+                 allow_registration = ?,
+                 allow_transport_requests = ?,
+                 require_dependent_approval = ?,
+                 maintenance_mode = ?,
+                 max_active_bookings_per_resident = ?,
+                 default_theme = ?
+             WHERE id = 1`,
+            [
+                siteName,
+                supportEmail,
+                supportPhone,
+                notice,
+                allowRegistration ? 1 : 0,
+                allowTransport ? 1 : 0,
+                requireDependentApproval ? 1 : 0,
+                maintenanceMode ? 1 : 0,
+                maxBookings,
+                defaultTheme
+            ]
         );
 
-        res.json({ message: "Booking notice saved.", booking_notice: notice.trim() });
+        const [[updated]] = await db.execute(
+            `SELECT site_name, support_email, support_phone, booking_notice,
+                    allow_registration, allow_transport_requests,
+                    require_dependent_approval, maintenance_mode,
+                    max_active_bookings_per_resident, default_theme, updated_at
+             FROM app_settings WHERE id = 1`
+        );
+
+        res.json({
+            message: "System settings saved.",
+            ...formatSettings(updated)
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.post("/settings/reset", authorizeRoles("admin"), async (req, res, next) => {
+    try {
+        await ensureAppSettingsTable();
+        await db.execute(
+            `UPDATE app_settings
+             SET site_name = ?,
+                 support_email = ?,
+                 support_phone = ?,
+                 booking_notice = ?,
+                 allow_registration = ?,
+                 allow_transport_requests = ?,
+                 require_dependent_approval = ?,
+                 maintenance_mode = ?,
+                 max_active_bookings_per_resident = ?,
+                 default_theme = ?
+             WHERE id = 1`,
+            [
+                DEFAULT_SETTINGS.site_name,
+                DEFAULT_SETTINGS.support_email,
+                DEFAULT_SETTINGS.support_phone,
+                DEFAULT_SETTINGS.booking_notice,
+                1,
+                1,
+                1,
+                0,
+                DEFAULT_SETTINGS.max_active_bookings_per_resident,
+                DEFAULT_SETTINGS.default_theme
+            ]
+        );
+
+        const [[updated]] = await db.execute(
+            `SELECT site_name, support_email, support_phone, booking_notice,
+                    allow_registration, allow_transport_requests,
+                    require_dependent_approval, maintenance_mode,
+                    max_active_bookings_per_resident, default_theme, updated_at
+             FROM app_settings WHERE id = 1`
+        );
+
+        res.json({
+            message: "System settings reset to defaults.",
+            ...formatSettings(updated)
+        });
     } catch (error) {
         next(error);
     }

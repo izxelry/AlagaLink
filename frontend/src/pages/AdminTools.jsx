@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
+import {
+  Download,
+  Globe,
+  Moon,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Trash2
+} from "lucide-react";
 import { visitApi } from "../api/visitApi";
 import "./HealthCenters.css";
 import "./VisitTools.css";
+import "./AdminTools.css";
 
 const roles = {
   resident: "Resident",
@@ -126,9 +138,33 @@ export function UserManagement({ session }) {
   );
 }
 
+const defaultSettings = {
+  site_name: "AlagaLink",
+  support_email: "support@alagalink.ph",
+  support_phone: "(02) 8870-1600",
+  booking_notice: "",
+  allow_registration: true,
+  allow_transport_requests: true,
+  require_dependent_approval: true,
+  maintenance_mode: false,
+  max_active_bookings_per_resident: 3,
+  default_theme: "light",
+  updated_at: null
+};
+
+function applyTheme(nextTheme) {
+  const mode = nextTheme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", mode);
+  localStorage.setItem("alagalink-theme", mode);
+  return mode;
+}
+
 export function SystemSettings({ session }) {
   const token = session.token;
-  const [notice, setNotice] = useState("");
+  const [form, setForm] = useState(defaultSettings);
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
+  );
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -140,16 +176,32 @@ export function SystemSettings({ session }) {
     visitApi(token, "portal-tools/settings", { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) {
-          setNotice(data.booking_notice);
+          setForm({ ...defaultSettings, ...data });
           setLoaded(true);
         }
       })
-      .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err.message);
       });
 
     return () => controller.abort();
   }, [token]);
+
+  function handleThemeSelect(mode) {
+    const applied = applyTheme(mode);
+    setTheme(applied);
+    setForm((current) => ({ ...current, default_theme: applied }));
+    setMessage(`Switched display to ${applied === "dark" ? "Dark" : "Light"} Mode.`);
+    setError("");
+  }
+
+  function updateField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function toggleField(field) {
+    setForm((current) => ({ ...current, [field]: !current[field] }));
+  }
 
   async function save(event) {
     event.preventDefault();
@@ -160,43 +212,320 @@ export function SystemSettings({ session }) {
     try {
       const data = await visitApi(token, "portal-tools/settings", {
         method: "PATCH",
-        body: JSON.stringify({ booking_notice: notice })
+        body: JSON.stringify({
+          site_name: form.site_name,
+          support_email: form.support_email,
+          support_phone: form.support_phone,
+          booking_notice: form.booking_notice,
+          allow_registration: form.allow_registration,
+          allow_transport_requests: form.allow_transport_requests,
+          require_dependent_approval: form.require_dependent_approval,
+          maintenance_mode: form.maintenance_mode,
+          max_active_bookings_per_resident: Number(form.max_active_bookings_per_resident),
+          default_theme: form.default_theme
+        })
       });
 
-      setNotice(data.booking_notice);
+      setForm({ ...defaultSettings, ...data });
       setMessage(data.message);
-    } catch (error) {
-      setError(error.message);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setBusy(false);
     }
   }
 
+  async function reloadSettings() {
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const data = await visitApi(token, "portal-tools/settings");
+      setForm({ ...defaultSettings, ...data });
+      setMessage("Reloaded saved settings from database.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetToDefaults() {
+    if (!window.confirm("Reset all system settings back to their default values?")) return;
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const data = await visitApi(token, "portal-tools/settings/reset", {
+        method: "POST"
+      });
+      setForm({ ...defaultSettings, ...data });
+      setTheme(applyTheme(data.default_theme));
+      setMessage(data.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify(form, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "alagalink-settings.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage("Exported current settings to alagalink-settings.json.");
+    setError("");
+  }
+
+  const toggles = [
+    {
+      key: "allow_registration",
+      title: "Allow New Resident Registration",
+      desc: "Permit new residents to sign up on the login page."
+    },
+    {
+      key: "allow_transport_requests",
+      title: "Enable Patient Transport Requests",
+      desc: "Allow residents to request pickup and transport coordination for appointments."
+    },
+    {
+      key: "require_dependent_approval",
+      title: "Require Dependent Verification",
+      desc: "Hold newly added dependents in pending status until reviewed by staff or admin."
+    },
+    {
+      key: "maintenance_mode",
+      title: "Maintenance Mode",
+      desc: "Display maintenance state for scheduled system updates.",
+      danger: true
+    }
+  ];
+
   return (
-    <form className="center-form-container" onSubmit={save}>
+    <form className="settings-shell" onSubmit={save}>
       {message && <p className="center-success" role="status">{message}</p>}
       {error && <p className="center-error" role="alert">{error}</p>}
       {!loaded && !error && <p role="status">Loading settings…</p>}
 
-      <div className="center-form-grid">
-        <label>
-          Resident Booking Notice
-          <textarea
-            rows={4}
-            maxLength={500}
-            value={notice}
+      <section className="settings-card" aria-label="Appearance settings">
+        <div className="settings-card-header">
+          <div>
+            <h3 className="settings-card-title">
+              <Sun size={18} aria-hidden="true" />
+              Appearance & Theme
+            </h3>
+            <p className="settings-card-subtitle">
+              Switch between Light Mode and Dark Mode immediately, and set the portal default.
+            </p>
+          </div>
+        </div>
+
+        <div className="theme-switcher">
+          <button
+            type="button"
+            className={`theme-option ${theme === "light" ? "active" : ""}`}
+            onClick={() => handleThemeSelect("light")}
+            disabled={busy}
+          >
+            <Sun size={20} aria-hidden="true" />
+            <div>
+              <strong>Light Mode</strong>
+              <span>Bright, clean clinical workspace</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`theme-option ${theme === "dark" ? "active" : ""}`}
+            onClick={() => handleThemeSelect("dark")}
+            disabled={busy}
+          >
+            <Moon size={20} aria-hidden="true" />
+            <div>
+              <strong>Dark Mode</strong>
+              <span>Low-glare interface for night shifts</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-card" aria-label="General portal settings">
+        <div className="settings-card-header">
+          <div>
+            <h3 className="settings-card-title">
+              <Globe size={18} aria-hidden="true" />
+              General Portal Information
+            </h3>
+            <p className="settings-card-subtitle">
+              Configure branding and public support contact details.
+            </p>
+          </div>
+        </div>
+
+        <div className="center-form-grid">
+          <label>
+            Portal Name
+            <input
+              type="text"
+              maxLength={120}
+              required
+              value={form.site_name}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("site_name", event.target.value)}
+            />
+          </label>
+
+          <label>
+            Support Email
+            <input
+              type="email"
+              maxLength={255}
+              value={form.support_email}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("support_email", event.target.value)}
+            />
+          </label>
+
+          <label>
+            Support Hotline
+            <input
+              type="tel"
+              maxLength={30}
+              value={form.support_phone}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("support_phone", event.target.value)}
+            />
+          </label>
+
+          <label>
+            Max Active Bookings per Resident
+            <input
+              type="number"
+              min={1}
+              max={20}
+              required
+              value={form.max_active_bookings_per_resident}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("max_active_bookings_per_resident", event.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="settings-card" aria-label="Operations and access controls">
+        <div className="settings-card-header">
+          <div>
+            <h3 className="settings-card-title">
+              <ShieldCheck size={18} aria-hidden="true" />
+              Operations & Access Controls
+            </h3>
+            <p className="settings-card-subtitle">
+              Enable or pause portal features across resident, staff, and transport workflows.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-toggle-list">
+          {toggles.map((item) => {
+            const isOn = Boolean(form[item.key]);
+            return (
+              <div className="settings-toggle-row" key={item.key}>
+                <div className="settings-toggle-info">
+                  <strong>{item.title}</strong>
+                  <span>{item.desc}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isOn}
+                  aria-label={item.title}
+                  className={`toggle-pill ${isOn ? "on" : ""} ${item.danger ? "danger" : ""}`}
+                  disabled={!loaded || busy}
+                  onClick={() => toggleField(item.key)}
+                >
+                  <span className="toggle-knob" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="settings-card" aria-label="Resident booking notice">
+        <div className="settings-card-header">
+          <div>
+            <h3 className="settings-card-title">
+              <SlidersHorizontal size={18} aria-hidden="true" />
+              Resident Booking Notice
+            </h3>
+            <p className="settings-card-subtitle">
+              Appears in Find a Health Visit. Leave it blank to clear the notice.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="settings-secondary-btn"
+            disabled={!loaded || busy || !form.booking_notice}
+            onClick={() => updateField("booking_notice", "")}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+            Clear Notice
+          </button>
+        </div>
+
+        <div className="center-form-grid">
+          <label>
+            Announcement Message ({form.booking_notice.length}/500)
+            <textarea
+              rows={3}
+              maxLength={500}
+              placeholder="e.g. Please arrive 15 minutes before your scheduled appointment and bring your Makati Yellow Card."
+              value={form.booking_notice}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("booking_notice", event.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <div className="settings-actions-bar">
+        <div className="settings-actions-group">
+          <button
+            type="button"
+            className="settings-secondary-btn"
+            onClick={reloadSettings}
             disabled={!loaded || busy}
-            onChange={(event) => setNotice(event.target.value)}
-            aria-describedby="booking-notice-help"
-          />
-        </label>
-      </div>
-      <p id="booking-notice-help" className="center-detail">
-        Appears in Find a Health Visit. Leave it blank to clear the notice.
-      </p>
-      <div className="center-form-actions">
+          >
+            <RotateCcw size={16} aria-hidden="true" />
+            Discard Changes
+          </button>
+          <button
+            type="button"
+            className="settings-secondary-btn"
+            onClick={exportJson}
+            disabled={!loaded || busy}
+          >
+            <Download size={16} aria-hidden="true" />
+            Export JSON
+          </button>
+          <button
+            type="button"
+            className="settings-secondary-btn danger"
+            onClick={resetToDefaults}
+            disabled={!loaded || busy}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Reset to Defaults
+          </button>
+        </div>
+
         <button type="submit" className="add-center-button" disabled={!loaded || busy}>
-          {busy ? "Saving…" : "Save Settings"}
+          <Save size={16} aria-hidden="true" />
+          {busy ? "Saving…" : "Save All Settings"}
         </button>
       </div>
     </form>
