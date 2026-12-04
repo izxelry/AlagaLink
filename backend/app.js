@@ -24,7 +24,13 @@ if (process.env.VERCEL || process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
 }
 
-app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:5173" }));
+const corsOrigin = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean)
+    : process.env.VERCEL
+        ? true
+        : "http://localhost:5173";
+
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);

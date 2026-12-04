@@ -27,6 +27,11 @@ function resolveCaCertificate() {
             }
         }
 
+        if (process.env.VERCEL) {
+            console.warn(`DB_CA_PATH file not found (${process.env.DB_CA_PATH}); falling back to system CA store.`);
+            return undefined;
+        }
+
         throw new Error(`DB_CA_PATH file not found: ${process.env.DB_CA_PATH}`);
     }
 
