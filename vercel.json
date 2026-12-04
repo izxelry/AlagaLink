@@ -4,6 +4,11 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "isrgrootx1.pem"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",
