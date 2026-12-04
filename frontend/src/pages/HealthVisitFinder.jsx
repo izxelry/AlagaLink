@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import VisitCalendar from "./VisitCalendar";
-import "./HealthCenters.css";
 
-const API_URL = "/api";
+import { visitApi } from "../api/visitApi";
+import { directory } from "./makatiFacilities";
+import VisitCalendar from "./VisitCalendar";
+
+import "./HealthCenters.css";
 
 const categoryLabels = {
   medical: "Medical",
@@ -11,70 +13,136 @@ const categoryLabels = {
   animal_bite_followup: "Animal Bite Follow-up"
 };
 
+const facilityNames = new Set(directory.map((facility) => facility.name));
+
 function serviceKey(service) {
   const name = service.service_name.trim().replace(/\s+/g, " ").toLowerCase();
   return JSON.stringify([service.category, name]);
 }
 
-async function getList(endpoint, token, signal) {
-  const response = await fetch(`${API_URL}/${endpoint}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok || !Array.isArray(data)) {
-    throw new Error(data?.message || `Could not load ${endpoint} (${response.status}).`);
-  }
-
-  return data;
-}
-
-export default function HealthVisitFinder({ session, onBook }) {
+export default function HealthVisitFinder({ session }) {
   const token = session.token;
+
   const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [bookingNotice, setBookingNotice] = useState("");
+
   const [category, setCategory] = useState("");
   const [selectedService, setSelectedService] = useState("");
   const [selectedCenter, setSelectedCenter] = useState("");
   const [date, setDate] = useState("");
+  const [dependentId, setDependentId] = useState("");
+
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [bookingError, setBookingError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
+    const options = { signal: controller.signal, cache: "no-store" };
 
     Promise.all([
-      getList("health-services", token, controller.signal),
-      getList("appointment-schedules", token, controller.signal)
+      visitApi(token, "health-services", options),
+      visitApi(token, "appointment-schedules", options),
+      visitApi(token, "dependents", options)
     ])
-      .then(([services, schedules]) => {
-        if (!controller.signal.aborted) setData({ services, schedules });
+      .then(([services, schedules, dependents]) => {
+        if (!controller.signal.aborted) {
+          setData({ services, schedules, dependents });
+        }
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!controller.signal.aborted) {
+          setLoadError(error.message);
+        }
       });
+
+    // The notice is optional while the Step 5 settings route is being set up.
+    visitApi(token, "portal-tools/settings", options)
+      .then((settings) => {
+        if (!controller.signal.aborted) {
+          setBookingNotice(settings.booking_notice || "");
+        }
+      })
+      .catch(() => {});
 
     return () => controller.abort();
   }, [token]);
 
-  if (error) {
-    return <p className="center-error" role="alert">{error}</p>;
+  async function bookAppointment(schedule) {
+    if (saving) return;
+
+    const dependent = data.dependents.find(
+      (item) => String(item.id) === dependentId && item.status === "approved"
+    );
+
+    if (dependentId && !dependent) {
+      setBookingError("Choose yourself or an approved dependent.");
+      return;
+    }
+
+    const patientName = dependent?.full_name || session.user.full_name;
+    const confirmed = window.confirm(
+      `Book ${schedule.service_name} for ${patientName}?\n\n` +
+      `${schedule.health_center_name}\n` +
+      `${schedule.appointment_date}, ${schedule.start_time}–${schedule.end_time} PHT`
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setNotice("");
+    setBookingError("");
+
+    try {
+      const result = await visitApi(token, "appointments", {
+        method: "POST",
+        body: JSON.stringify({
+          schedule_id: Number(schedule.id),
+          dependent_id: dependent ? Number(dependent.id) : null
+        })
+      });
+
+      setNotice(
+        `Appointment #${result.id} confirmed for ${patientName}. ` +
+        "You can view it in My Appointments."
+      );
+    } catch (error) {
+      setBookingError(error.message);
+    }
+
+    try {
+      const schedules = await visitApi(token, "appointment-schedules", {
+        cache: "no-store"
+      });
+
+      setData((current) => ({ ...current, schedules }));
+    } catch {
+      setBookingError((current) =>
+        current || "Could not refresh availability. Reopen this page to see the latest slots."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loadError) {
+    return <p className="center-error" role="alert">{loadError}</p>;
   }
 
   if (!data) {
-    return <p className="centers-empty" role="status">Loading schedules…</p>;
+    return <p className="centers-empty" role="status">Loading booking options…</p>;
   }
 
-  if (data.services.length === 0) {
-    return <p className="centers-empty">No active health services are listed.</p>;
-  }
+  const directoryServices = data.services.filter((service) =>
+    facilityNames.has(service.health_center_name)
+  );
 
-  const categories = [...new Set(data.services.map((service) => service.category))];
+  const categories = [...new Set(directoryServices.map((service) => service.category))];
   const serviceOptions = new Map();
-  const centerOptions = new Map();
   const matchingServiceIds = new Set();
 
-  for (const service of data.services) {
+  for (const service of directoryServices) {
     const key = serviceKey(service);
 
     if (!category || service.category === category) {
@@ -82,7 +150,6 @@ export default function HealthVisitFinder({ session, onBook }) {
     }
 
     if (key === selectedService) {
-      centerOptions.set(String(service.health_center_id), service.health_center_name);
       matchingServiceIds.add(String(service.id));
     }
   }
@@ -92,39 +159,75 @@ export default function HealthVisitFinder({ session, onBook }) {
   );
 
   const calendarSchedules = serviceSchedules.filter((schedule) =>
-    String(schedule.health_center_id) === selectedCenter
+    schedule.health_center_name === selectedCenter
   );
 
-  const openOnDate = serviceSchedules.filter((schedule) =>
+  const availableOnDate = serviceSchedules.filter((schedule) =>
     schedule.appointment_date === date && Number(schedule.remaining_slots) > 0
   );
 
-  const preferred = openOnDate.filter((schedule) =>
-    String(schedule.health_center_id) === selectedCenter
+  const preferredSchedules = availableOnDate.filter((schedule) =>
+    schedule.health_center_name === selectedCenter
   );
 
-  const showAlternatives = preferred.length === 0 && openOnDate.length > 0;
-  const results = showAlternatives ? openOnDate : preferred;
+  const showAlternatives =
+    preferredSchedules.length === 0 && availableOnDate.length > 0;
+
+  const results = showAlternatives ? availableOnDate : preferredSchedules;
   const hasSelection = Boolean(selectedService && selectedCenter);
+  const approvedDependents = data.dependents.filter(
+    (dependent) => dependent.status === "approved"
+  );
 
   return (
     <section aria-label="Find a health visit">
+      {bookingNotice && <p className="center-detail">{bookingNotice}</p>}
+
+      {notice && (
+        <p className="center-success" role="status">{notice}</p>
+      )}
+
+      {bookingError && (
+        <p className="center-error" role="alert">{bookingError}</p>
+      )}
+
       <div className="center-form-container">
         <div className="center-form-grid">
+          <label>
+            Preferred Health Center
+            <select
+              value={selectedCenter}
+              disabled={saving}
+              onChange={(event) => {
+                setSelectedCenter(event.target.value);
+                setDate("");
+              }}
+            >
+              <option value="">Select a health center</option>
+              {directory.map((facility) => (
+                <option key={facility.name} value={facility.name}>
+                  {facility.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label>
             Service Category
             <select
               value={category}
+              disabled={saving}
               onChange={(event) => {
                 setCategory(event.target.value);
                 setSelectedService("");
-                setSelectedCenter("");
                 setDate("");
               }}
             >
               <option value="">All categories</option>
               {categories.map((item) => (
-                <option key={item} value={item}>{categoryLabels[item] || item}</option>
+                <option key={item} value={item}>
+                  {categoryLabels[item] || item}
+                </option>
               ))}
             </select>
           </label>
@@ -133,13 +236,17 @@ export default function HealthVisitFinder({ session, onBook }) {
             Health Service
             <select
               value={selectedService}
+              disabled={saving || serviceOptions.size === 0}
               onChange={(event) => {
                 setSelectedService(event.target.value);
-                setSelectedCenter("");
                 setDate("");
               }}
             >
-              <option value="">Select a service</option>
+              <option value="">
+                {serviceOptions.size > 0
+                  ? "Select a service"
+                  : "No active services configured"}
+              </option>
               {[...serviceOptions].map(([key, name]) => (
                 <option key={key} value={key}>{name}</option>
               ))}
@@ -147,18 +254,17 @@ export default function HealthVisitFinder({ session, onBook }) {
           </label>
 
           <label>
-            Preferred Health Center
+            Patient
             <select
-              value={selectedCenter}
-              disabled={!selectedService}
-              onChange={(event) => {
-                setSelectedCenter(event.target.value);
-                setDate("");
-              }}
+              value={dependentId}
+              disabled={saving}
+              onChange={(event) => setDependentId(event.target.value)}
             >
-              <option value="">Select a health center</option>
-              {[...centerOptions].map(([id, name]) => (
-                <option key={id} value={id}>{name}</option>
+              <option value="">Myself</option>
+              {approvedDependents.map((dependent) => (
+                <option key={dependent.id} value={dependent.id}>
+                  {dependent.full_name}
+                </option>
               ))}
             </select>
           </label>
@@ -167,17 +273,23 @@ export default function HealthVisitFinder({ session, onBook }) {
 
       {hasSelection ? (
         <VisitCalendar
-          key={`${selectedService}:${selectedCenter}`}
+          key={JSON.stringify([selectedCenter, selectedService])}
           schedules={calendarSchedules}
           date={date}
           onDateChange={setDate}
         />
       ) : (
-        <p className="centers-empty">Select a service and health center to see availability.</p>
+        <p className="centers-empty">
+          {directoryServices.length === 0
+            ? "No active services have been configured for the directory facilities yet."
+            : "Select a health center and service to see availability."}
+        </p>
       )}
 
       {hasSelection && !date && (
-        <p className="centers-empty">Select a date on the calendar to view timeslots.</p>
+        <p className="centers-empty">
+          Select a date on the calendar to view timeslots.
+        </p>
       )}
 
       {hasSelection && date && results.length === 0 && (
@@ -196,7 +308,8 @@ export default function HealthVisitFinder({ session, onBook }) {
 
           {showAlternatives && (
             <p className="center-detail" role="status">
-              No slots remain at your preferred center on this date. These centers offer the same service.
+              Your preferred facility has no available slots on this date.
+              The facilities below offer the same service.
             </p>
           )}
 
@@ -207,14 +320,17 @@ export default function HealthVisitFinder({ session, onBook }) {
                 <p className="center-barangay">Barangay {schedule.barangay}</p>
                 <p className="center-detail">{schedule.service_name}</p>
                 <p className="center-detail">
-                  {schedule.start_time}–{schedule.end_time} PHT · {schedule.remaining_slots} slots left
+                  {schedule.start_time}–{schedule.end_time} PHT ·{" "}
+                  {schedule.remaining_slots} slots left
                 </p>
+
                 <button
                   type="button"
                   className="add-center-button"
-                  onClick={() => onBook(schedule.id)}
+                  disabled={saving}
+                  onClick={() => bookAppointment(schedule)}
                 >
-                  Book Appointment
+                  {saving ? "Booking…" : "Book Appointment"}
                 </button>
               </article>
             ))}

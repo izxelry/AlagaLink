@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-
 import {
   Building2,
   MapPin,
@@ -11,9 +10,10 @@ import {
   X
 } from "lucide-react";
 
+import { visitApi } from "../api/visitApi";
 import "./HealthCenters.css";
 
-const API_URL = "/api/health-centers";
+const endpoint = "health-centers";
 
 const initialForm = {
   name: "",
@@ -23,99 +23,55 @@ const initialForm = {
   status: "active"
 };
 
-function HealthCenters({ session }) {
-  const [centers, setCenters] = useState([]);
+const fields = [
+  { name: "name", label: "Health Center Name", maxLength: 150, required: true },
+  { name: "barangay", label: "Barangay", maxLength: 100, required: true },
+  { name: "address", label: "Complete Address", maxLength: 255, required: true },
+  { name: "contact_number", label: "Contact Number", maxLength: 30, type: "tel" }
+];
+
+export default function HealthCenters({ session }) {
+  const token = session.token;
+  const isAdmin = session.user.role === "admin";
+
+  const [centers, setCenters] = useState(null);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(initialForm);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  const isAdmin = session.user.role === "admin";
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadCenters() {
-      try {
-        const response = await fetch(API_URL, {
-          headers: {
-            Authorization: `Bearer ${session.token}`
-          },
-          signal: controller.signal
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message);
-        }
-
-        setCenters(data);
-
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setError(error.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadCenters();
+    visitApi(token, endpoint, {
+      signal: controller.signal,
+      cache: "no-store"
+    })
+      .then((rows) => {
+        if (!controller.signal.aborted) setCenters(rows);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err.message);
+      });
 
     return () => controller.abort();
-  }, [session.token]);
+  }, [token]);
 
-  async function refreshCenters() {
-    const response = await fetch(API_URL, {
-      headers: {
-        Authorization: `Bearer ${session.token}`
-      }
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message);
-    }
-
-    setCenters(data);
-  }
-
-  function handleChange(event) {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value
-    });
-  }
-
-  function openAddForm() {
-    setForm(initialForm);
-    setEditingId(null);
-    setShowForm(true);
-    setError("");
-    setMessage("");
-  }
-
-  function openEditForm(center) {
-    setForm({
+  function openForm(center = null) {
+    setEditingId(center?.id ?? null);
+    setForm(center ? {
       name: center.name,
       barangay: center.barangay,
       address: center.address,
       contact_number: center.contact_number || "",
       status: center.status
-    });
-
-    setEditingId(center.id);
-    setShowForm(true);
-    setError("");
+    } : initialForm);
     setMessage("");
+    setError("");
+    setShowForm(true);
   }
 
   function closeForm() {
@@ -124,103 +80,79 @@ function HealthCenters({ session }) {
     setForm(initialForm);
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    setError("");
-    setMessage("");
-    setSaving(true);
-
-    try {
-      const url = editingId
-        ? `${API_URL}/${editingId}`
-        : API_URL;
-
-      const response = await fetch(url, {
-        method: editingId ? "PUT" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.token}`
-        },
-        body: JSON.stringify(form)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message);
-      }
-
-      closeForm();
-      setMessage(data.message);
-      await refreshCenters();
-
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setSaving(false);
-    }
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleDelete(center) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${center.name}?`
-    );
+  async function saveCenter(event) {
+    event.preventDefault();
+    if (saving) return;
 
-    if (!confirmed) return;
-
-    setMessage("");
-    setError("");
     setSaving(true);
+    setError("");
+    setMessage("");
+
+    const isEditing = editingId !== null;
 
     try {
-      const response = await fetch(
-        `${API_URL}/${center.id}`,
+      const result = await visitApi(
+        token,
+        isEditing ? `${endpoint}/${editingId}` : endpoint,
         {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${session.token}`
-          }
+          method: isEditing ? "PUT" : "POST",
+          body: JSON.stringify(form)
         }
       );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message);
-      }
-
-      setMessage(data.message);
-      await refreshCenters();
-
-    } catch (error) {
-      setError(error.message);
+      closeForm();
+      setMessage(result.message);
+      setCenters(await visitApi(token, endpoint, { cache: "no-store" }));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setSaving(false);
     }
   }
 
-  const filteredCenters = centers.filter((center) => {
-    const keyword = search.trim().toLowerCase();
+  async function deleteCenter(center) {
+    if (saving || !window.confirm(`Remove ${center.name}?`)) return;
 
-    return (
-      center.name.toLowerCase().includes(keyword) ||
-      center.barangay.toLowerCase().includes(keyword) ||
-      center.address.toLowerCase().includes(keyword)
-    );
-  });
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await visitApi(token, `${endpoint}/${center.id}`, {
+        method: "DELETE"
+      });
+
+      if (editingId === center.id) closeForm();
+      setCenters((current) => current.filter((item) => item.id !== center.id));
+      setMessage(result.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const keyword = search.trim().toLowerCase();
+  const filteredCenters = centers?.filter((center) =>
+    [center.name, center.barangay, center.address].some(
+      (value) => (value || "").toLowerCase().includes(keyword)
+    )
+  );
 
   return (
-    <section className="health-centers-module">
-
+    <section className="health-centers-module" aria-label="Health centers">
       <div className="centers-toolbar">
-
         <div className="center-search">
-          <Search size={20} />
-
+          <Search size={20} aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search health centers..."
+            aria-label="Search health centers"
+            placeholder="Search health centers…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -228,114 +160,67 @@ function HealthCenters({ session }) {
 
         {isAdmin && (
           <button
+            type="button"
             className="add-center-button"
-            onClick={openAddForm}
+            onClick={() => openForm()}
             disabled={saving}
           >
-            <Plus size={20} />
+            <Plus size={20} aria-hidden="true" />
             Add Health Center
           </button>
         )}
-
       </div>
 
-      {message && (
-        <div className="center-success">{message}</div>
-      )}
-
-      {error && (
-        <div className="center-error">{error}</div>
-      )}
+      {message && <p className="center-success" role="status">{message}</p>}
+      {error && <p className="center-error" role="alert">{error}</p>}
 
       {showForm && isAdmin && (
         <div className="center-form-container">
-
           <div className="center-form-header">
-            <h2>
-              {editingId
-                ? "Edit Health Center"
-                : "Add Health Center"}
-            </h2>
-
+            <h2>{editingId === null ? "Add Health Center" : "Edit Health Center"}</h2>
             <button
+              type="button"
               className="close-form-button"
-              onClick={closeForm}
               aria-label="Close form"
+              onClick={closeForm}
               disabled={saving}
             >
-              <X size={22} />
+              <X size={22} aria-hidden="true" />
             </button>
           </div>
 
-          <form onSubmit={handleSubmit}>
-
+          <form onSubmit={saveCenter}>
             <div className="center-form-grid">
-
-              <label>
-                Health Center Name
-
-                <input
-                  name="name"
-                  value={form.name}
-                  onChange={handleChange}
-                  maxLength={150}
-                  required
-                />
-              </label>
-
-              <label>
-                Barangay
-
-                <input
-                  name="barangay"
-                  value={form.barangay}
-                  onChange={handleChange}
-                  maxLength={100}
-                  required
-                />
-              </label>
-
-              <label>
-                Complete Address
-
-                <input
-                  name="address"
-                  value={form.address}
-                  onChange={handleChange}
-                  maxLength={255}
-                  required
-                />
-              </label>
-
-              <label>
-                Contact Number
-
-                <input
-                  type="tel"
-                  name="contact_number"
-                  value={form.contact_number}
-                  onChange={handleChange}
-                  maxLength={30}
-                />
-              </label>
+              {fields.map(({ name, label, maxLength, required, type = "text" }) => (
+                <label key={name}>
+                  {label}
+                  <input
+                    type={type}
+                    name={name}
+                    value={form[name]}
+                    maxLength={maxLength}
+                    required={required}
+                    onChange={handleChange}
+                    disabled={saving}
+                  />
+                </label>
+              ))}
 
               <label>
                 Status
-
                 <select
                   name="status"
                   value={form.status}
                   onChange={handleChange}
+                  disabled={saving}
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
               </label>
-
             </div>
 
             <div className="center-form-actions">
-
               <button
                 type="button"
                 className="cancel-center-button"
@@ -344,101 +229,74 @@ function HealthCenters({ session }) {
               >
                 Cancel
               </button>
-
-              <button
-                type="submit"
-                className="add-center-button"
-                disabled={saving}
-              >
-                {saving
-                  ? "Saving..."
-                  : editingId
-                    ? "Update Health Center"
-                    : "Save Health Center"}
+              <button type="submit" className="add-center-button" disabled={saving}>
+                {saving ? "Saving…" : editingId === null ? "Save Health Center" : "Update Health Center"}
               </button>
-
             </div>
-
           </form>
-
         </div>
       )}
 
-      {loading ? (
-        <p className="centers-empty">Loading health centers...</p>
-      ) : filteredCenters.length === 0 ? (
+      {centers === null && !error && (
+        <p className="centers-empty" role="status">Loading health centers…</p>
+      )}
+
+      {filteredCenters?.length === 0 && (
         <p className="centers-empty">No health centers found.</p>
-      ) : (
+      )}
+
+      {filteredCenters?.length > 0 && (
         <div className="health-center-grid">
-
           {filteredCenters.map((center) => (
-            <article
-              className="health-center-card"
-              key={center.id}
-            >
-
+            <article className="health-center-card" key={center.id}>
               <div className="center-card-top">
-
                 <div className="center-icon">
-                  <Building2 size={28} />
+                  <Building2 size={28} aria-hidden="true" />
                 </div>
-
                 <span className={`center-status ${center.status}`}>
                   {center.status}
                 </span>
-
               </div>
 
               <h3>{center.name}</h3>
-
-              <p className="center-barangay">
-                Barangay {center.barangay}
-              </p>
+              <p className="center-barangay">Barangay {center.barangay}</p>
 
               <div className="center-detail">
-                <MapPin size={18} />
+                <MapPin size={18} aria-hidden="true" />
                 <span>{center.address}</span>
               </div>
 
               <div className="center-detail">
-                <Phone size={18} />
-                <span>
-                  {center.contact_number || "No contact number"}
-                </span>
+                <Phone size={18} aria-hidden="true" />
+                <span>{center.contact_number || "No contact number"}</span>
               </div>
 
               {isAdmin && (
                 <div className="center-card-actions">
-
                   <button
+                    type="button"
                     className="edit-center-button"
-                    onClick={() => openEditForm(center)}
+                    onClick={() => openForm(center)}
                     disabled={saving}
                   >
-                    <Pencil size={16} />
+                    <Pencil size={16} aria-hidden="true" />
                     Edit
                   </button>
-
                   <button
+                    type="button"
                     className="delete-center-button"
-                    onClick={() => handleDelete(center)}
+                    onClick={() => deleteCenter(center)}
                     disabled={saving}
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={16} aria-hidden="true" />
                     Delete
                   </button>
-
                 </div>
               )}
-
             </article>
           ))}
-
         </div>
       )}
-
     </section>
   );
 }
-
-export default HealthCenters;

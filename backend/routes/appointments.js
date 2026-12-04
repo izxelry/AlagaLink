@@ -159,133 +159,34 @@ router.post("/", async (req, res, next) => {
 
 router.patch("/:id", async (req, res, next) => {
     const appointmentId = Number(req.params.id);
-    const { action, schedule_id: newScheduleId } = req.body || {};
 
-    if (
-        !validId(appointmentId) ||
-        !["cancel", "reschedule"].includes(action) ||
-        (action === "reschedule" && !validId(newScheduleId))
-    ) {
-        return res.status(400).json({ message: "Invalid appointment change." });
+    if (!validId(appointmentId) || req.body?.action !== "cancel") {
+        return res.status(400).json({ message: "Choose a valid appointment to cancel." });
     }
 
-    let connection;
-
     try {
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-
-        const [[appointment]] = await connection.execute(
-            `SELECT schedule_id, dependent_id, status, queue_status
-             FROM appointments
-             WHERE id = ? AND resident_id = ?
-             FOR UPDATE`,
+        const [result] = await db.execute(
+            `UPDATE appointments a
+             JOIN appointment_schedules aps ON aps.id = a.schedule_id
+             SET a.status = 'cancelled'
+             WHERE a.id = ?
+               AND a.resident_id = ?
+               AND a.status = 'confirmed'
+               AND a.queue_status IS NULL
+               AND TIMESTAMP(aps.appointment_date, aps.start_time)
+                   > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)`,
             [appointmentId, req.user.id]
         );
 
-        if (!appointment) {
-            await connection.rollback();
-            return res.status(404).json({ message: "Appointment not found." });
-        }
-
-        if (appointment.status !== "confirmed" || appointment.queue_status !== null) {
-            await connection.rollback();
+        if (result.affectedRows === 0) {
             return res.status(409).json({
-                message: "Only confirmed appointments that have not checked in can be changed."
+                message: "This appointment is unavailable for cancellation. Refresh your appointments."
             });
         }
 
-        const currentScheduleId = appointment.schedule_id;
-
-        if (action === "reschedule" && newScheduleId === currentScheduleId) {
-            await connection.rollback();
-            return res.status(409).json({
-                message: "Select a different schedule to reschedule."
-            });
-        }
-
-        // Lock schedules in ID order. Booking uses the same schedule lock.
-        const scheduleIds = action === "reschedule"
-            ? [currentScheduleId, newScheduleId].sort((a, b) => a - b)
-            : [currentScheduleId];
-
-        const schedules = new Map();
-
-        for (const scheduleId of scheduleIds) {
-            schedules.set(scheduleId, await lockSchedule(connection, scheduleId));
-        }
-
-        const current = schedules.get(currentScheduleId);
-
-        if (!current?.is_upcoming) {
-            await connection.rollback();
-            return res.status(409).json({
-                message: "This appointment has already started or passed."
-            });
-        }
-
-        if (action === "cancel") {
-            await connection.execute(
-                "UPDATE appointments SET status = 'cancelled' WHERE id = ?",
-                [appointmentId]
-            );
-
-            await connection.commit();
-            return res.json({ message: "Appointment cancelled." });
-        }
-
-        const target = schedules.get(newScheduleId);
-
-        if (!isBookable(target) || target.health_service_id !== current.health_service_id) {
-            await connection.rollback();
-            return res.status(409).json({
-                message: "Choose an open future schedule for the same service at this health center."
-            });
-        }
-
-        if (!(await hasApprovedDependent(connection, appointment.dependent_id, req.user.id))) {
-            await connection.rollback();
-            return res.status(409).json({
-                message: "The dependent must be approved before rescheduling."
-            });
-        }
-
-        const usage = await getScheduleUsage(
-            connection,
-            newScheduleId,
-            req.user.id,
-            appointment.dependent_id
-        );
-
-        if (usage.duplicate_count > 0 || usage.booked >= target.max_slots) {
-            await connection.rollback();
-            return res.status(409).json({
-                message: usage.duplicate_count > 0
-                    ? "This patient already has an appointment for that schedule."
-                    : "That schedule is full. Choose another schedule."
-            });
-        }
-
-        await connection.execute(
-            "UPDATE appointments SET schedule_id = ? WHERE id = ?",
-            [newScheduleId, appointmentId]
-        );
-
-        await connection.execute(
-            `UPDATE transport_requests
-             SET status = 'needs_reconfirmation', pickup_at = NULL
-             WHERE appointment_id = ?
-               AND status IN ('pending', 'approved', 'needs_reconfirmation')`,
-            [appointmentId]
-        );
-
-        await connection.commit();
-        res.json({ message: "Appointment rescheduled." });
+        res.json({ message: "Appointment cancelled." });
     } catch (error) {
-        if (connection) await connection.rollback().catch(() => {});
         next(error);
-    } finally {
-        connection?.release();
     }
 });
 

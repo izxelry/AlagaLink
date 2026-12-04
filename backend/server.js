@@ -16,6 +16,7 @@ const transportRequestRoutes = require("./routes/transportRequests");
 const visitQueueRoutes = require("./routes/visitQueue");
 const medicineRefillRoutes = require("./routes/medicineRefills");
 const postVisitCareRoutes = require("./routes/postVisitCare");
+const portalToolsRoutes = require("./routes/portalTools");
 
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
@@ -26,7 +27,7 @@ if (!isProduction) {
 }
 
 app.use(express.json());
-
+app.use("/api/portal-tools", portalToolsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/health-centers", healthCenterRoutes);

@@ -3,7 +3,6 @@ import {
   HeartPulse,
   LayoutDashboard,
   CalendarDays,
-  MapPin,
   UsersRound,
   CarFront,
   ClipboardList,
@@ -16,6 +15,7 @@ import {
 
 import Dependents from "./Dependents";
 import HealthCenters from "./HealthCenters";
+import FacilityDirectory from "./FacilityDirectory";
 import HealthServices from "./HealthServices";
 import AppointmentSchedules from "./AppointmentSchedules";
 import HealthVisitFinder from "./HealthVisitFinder";
@@ -24,8 +24,8 @@ import PatientTransport from "./PatientTransport";
 import TransportCoordination from "./TransportCoordination";
 import PatientQueue from "./PatientQueue";
 import MedicineRefills from "./MedicineRefills";
-import PostVisitCare from "./PostVisitCare";
-import FacilityDirectory from "./FacilityDirectory";
+import StaffAppointments from "./StaffAppointments";
+import { UserManagement, SystemSettings } from "./AdminTools";
 
 import "./Dashboard.css";
 
@@ -34,16 +34,13 @@ const dashboardConfig = {
     title: "Resident Portal",
     description: "Manage your healthcare visits and services.",
     menu: [
-      { label: "Health Centers", icon: MapPin },
       { label: "Facility Directory", icon: Building2 },
       { label: "Health Services", icon: HeartPulse },
       { label: "Find a Health Visit", icon: CalendarDays },
       { label: "My Appointments", icon: CalendarDays },
       { label: "My Dependents", icon: UsersRound },
       { label: "Patient Transport", icon: CarFront },
-      { label: "Queue Status", icon: Clock },
-      { label: "Medicine Refills", icon: Pill },
-      { label: "Follow-up Care", icon: ClipboardList }
+      { label: "Medicine Refills", icon: Pill }
     ]
   },
 
@@ -51,14 +48,12 @@ const dashboardConfig = {
     title: "Health Center Staff Portal",
     description: "Manage health services and patient visits.",
     menu: [
-      { label: "Health Centers", icon: MapPin },
       { label: "Health Services", icon: HeartPulse },
       { label: "Appointment Schedules", icon: CalendarDays },
       { label: "Patient Appointments", icon: ClipboardList },
       { label: "Dependent Verification", icon: UsersRound },
       { label: "Patient Queue", icon: Clock },
-      { label: "Medicine Refills", icon: Pill },
-      { label: "Follow-ups and Referrals", icon: ClipboardList }
+      { label: "Medicine Refills", icon: Pill }
     ]
   },
 
@@ -76,7 +71,7 @@ const dashboardConfig = {
     title: "Administrator Portal",
     description: "Manage AlagaLink system operations.",
     menu: [
-      { label: "Health Centers", icon: Building2 },
+      { label: "Facility Directory", icon: Building2 },
       { label: "User Management", icon: UsersRound },
       { label: "Health Services", icon: HeartPulse },
       { label: "Dependent Verification", icon: UsersRound },
@@ -88,36 +83,36 @@ const dashboardConfig = {
 
 function Dashboard({ session, onLogout }) {
   const [activePage, setActivePage] = useState("Dashboard");
-  const [bookingScheduleId, setBookingScheduleId] = useState(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
 
-  const config = dashboardConfig[session.user.role];
+  const { token, user } = session;
+  const role = user.role;
+  const config = dashboardConfig[role];
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadDashboard() {
       try {
-        const response = await fetch(
-          `/api/dashboard/${session.user.role}`,
-          {
-            headers: {
-              Authorization: `Bearer ${session.token}`
-            },
-            signal: controller.signal
-          }
-        );
+        const response = await fetch(`/api/dashboard/${role}`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          signal: controller.signal
+        });
 
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message);
+          throw new Error(data.message || "Could not load your dashboard.");
         }
 
-        setProfile(data.user);
+        if (!controller.signal.aborted) {
+          setProfile(data.user);
+        }
       } catch (err) {
-        if (err.name !== "AbortError") {
+        if (!controller.signal.aborted) {
           setError(err.message);
         }
       }
@@ -126,16 +121,61 @@ function Dashboard({ session, onLogout }) {
     loadDashboard();
 
     return () => controller.abort();
-  }, [session.token, session.user.role]);
+  }, [token, role]);
 
-  function openPage(label) {
-    setBookingScheduleId(null);
-    setActivePage(label);
-  }
+  function renderModule() {
+    switch (activePage) {
+      case "Facility Directory":
+        return role === "admin"
+          ? <HealthCenters session={session} />
+          : <FacilityDirectory />;
 
-  function openBooking(scheduleId) {
-    setBookingScheduleId(scheduleId);
-    setActivePage("My Appointments");
+      case "Health Services":
+        return <HealthServices session={session} />;
+
+      case "Find a Health Visit":
+        return <HealthVisitFinder session={session} />;
+
+      case "My Appointments":
+        return <MyAppointments session={session} />;
+
+      case "Appointment Schedules":
+        return <AppointmentSchedules session={session} />;
+
+      case "My Dependents":
+      case "Dependent Verification":
+        return <Dependents session={session} />;
+
+      case "Patient Transport":
+        return <PatientTransport session={session} />;
+
+      case "Transport Requests":
+      case "Pickup Schedules":
+      case "Reconfirmation Requests":
+        return <TransportCoordination session={session} page={activePage} />;
+
+      case "Medicine Refills":
+        return <MedicineRefills session={session} />;
+
+      case "Patient Appointments":
+        return <StaffAppointments session={session} />;
+
+      case "Patient Queue":
+        return <PatientQueue session={session} />;
+
+      case "User Management":
+        return <UserManagement session={session} />;
+
+      case "System Settings":
+        return <SystemSettings session={session} />;
+
+      default:
+        return (
+          <section className="module-content">
+            <p>This page is unavailable.</p>
+          </section>
+        );
+    }
   }
 
   if (error || !config) {
@@ -143,7 +183,9 @@ function Dashboard({ session, onLogout }) {
       <main className="dashboard-loading">
         <h2>Unable to access dashboard</h2>
         <p>{error || "Unknown account role."}</p>
-        <button onClick={onLogout}>Return to Home</button>
+        <button type="button" onClick={onLogout}>
+          Return to Home
+        </button>
       </main>
     );
   }
@@ -151,7 +193,7 @@ function Dashboard({ session, onLogout }) {
   if (!profile) {
     return (
       <main className="dashboard-loading">
-        <p>Loading your dashboard...</p>
+        <p role="status">Loading your dashboard…</p>
       </main>
     );
   }
@@ -166,10 +208,12 @@ function Dashboard({ session, onLogout }) {
 
         <p className="sidebar-role">{config.title}</p>
 
-        <nav className="sidebar-menu">
+        <nav className="sidebar-menu" aria-label="Dashboard navigation">
           <button
+            type="button"
             className={activePage === "Dashboard" ? "active" : ""}
-            onClick={() => openPage("Dashboard")}
+            aria-current={activePage === "Dashboard" ? "page" : undefined}
+            onClick={() => setActivePage("Dashboard")}
           >
             <LayoutDashboard size={20} />
             Dashboard
@@ -177,9 +221,11 @@ function Dashboard({ session, onLogout }) {
 
           {config.menu.map(({ label, icon: Icon }) => (
             <button
+              type="button"
               key={label}
               className={activePage === label ? "active" : ""}
-              onClick={() => openPage(label)}
+              aria-current={activePage === label ? "page" : undefined}
+              onClick={() => setActivePage(label)}
             >
               <Icon size={20} />
               {label}
@@ -187,7 +233,7 @@ function Dashboard({ session, onLogout }) {
           ))}
         </nav>
 
-        <button className="logout-button" onClick={onLogout}>
+        <button type="button" className="logout-button" onClick={onLogout}>
           <LogOut size={20} />
           Logout
         </button>
@@ -222,9 +268,10 @@ function Dashboard({ session, onLogout }) {
             <div className="dashboard-grid">
               {config.menu.map(({ label, icon: Icon }) => (
                 <button
+                  type="button"
                   className="dashboard-card"
                   key={label}
-                  onClick={() => openPage(label)}
+                  onClick={() => setActivePage(label)}
                 >
                   <Icon size={30} />
                   <h3>{label}</h3>
@@ -233,39 +280,8 @@ function Dashboard({ session, onLogout }) {
               ))}
             </div>
           </>
-        ) : activePage === "Facility Directory" ? (
-          <FacilityDirectory />
-        ) : activePage === "Health Centers" ? (
-          <HealthCenters session={session} />
-        ) : activePage === "Health Services" ? (
-          <HealthServices session={session} />
-        ) : activePage === "Find a Health Visit" ? (
-          <HealthVisitFinder session={session} onBook={openBooking} />
-        ) : activePage === "My Appointments" ? (
-          <MyAppointments
-            key={bookingScheduleId ?? "manual"}
-            session={session}
-            initialScheduleId={bookingScheduleId}
-          />
-        ) : activePage === "Appointment Schedules" ? (
-          <AppointmentSchedules session={session} />
-        ) : ["My Dependents", "Dependent Verification"].includes(activePage) ? (
-          <Dependents session={session} />
-        ) : activePage === "Patient Transport" ? (
-          <PatientTransport session={session} />
-        ) : ["Transport Requests", "Pickup Schedules", "Reconfirmation Requests"].includes(activePage) ? (
-          <TransportCoordination session={session} page={activePage} />
-        ) : activePage === "Medicine Refills" ? (
-          <MedicineRefills session={session} />
-        ) : ["Patient Queue", "Queue Status"].includes(activePage) ? (
-          <PatientQueue session={session} />
-        ) : ["Follow-up Care", "Follow-ups and Referrals"].includes(activePage) ? (
-          <PostVisitCare session={session} />
         ) : (
-          <section className="module-content">
-            <h2>{activePage}</h2>
-            <p>This module is currently under development.</p>
-          </section>
+          renderModule()
         )}
       </main>
     </div>
