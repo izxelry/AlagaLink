@@ -34,6 +34,56 @@ function hashResetCode(code) {
     return crypto.createHash("sha256").update(code).digest("hex");
 }
 
+function getFirebaseApiKey() {
+    return process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || "";
+}
+
+async function ensureFirebaseUser(email, password) {
+    const apiKey = getFirebaseApiKey();
+    if (!apiKey) return;
+
+    try {
+        await fetch(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email,
+                    password,
+                    returnSecureToken: false
+                })
+            }
+        );
+    } catch (err) {
+        console.error("Firebase user sync warning:", err.message);
+    }
+}
+
+async function verifyWithFirebase(email, password) {
+    const apiKey = getFirebaseApiKey();
+    if (!apiKey) return false;
+
+    try {
+        const response = await fetch(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email,
+                    password,
+                    returnSecureToken: false
+                })
+            }
+        );
+        return response.ok;
+    } catch (err) {
+        console.error("Firebase login verification warning:", err.message);
+        return false;
+    }
+}
+
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 20,
@@ -99,6 +149,8 @@ router.post("/register", authLimiter, async (req, res) => {
             [name, normalizedEmail, hashedPassword, "resident"]
         );
 
+        await ensureFirebaseUser(normalizedEmail, password);
+
         res.status(201).json({
             message: "Registration successful."
         });
@@ -143,7 +195,21 @@ router.post("/login", authLimiter, async (req, res) => {
 
         const user = users[0];
 
-        if (!user || !(await bcrypt.compare(password, user.password))) {
+        let passwordValid = user ? await bcrypt.compare(password, user.password) : false;
+
+        if (user && !passwordValid) {
+            const firebaseValid = await verifyWithFirebase(user.email, password);
+            if (firebaseValid) {
+                const syncedHash = await bcrypt.hash(password, 12);
+                await db.execute(
+                    "UPDATE users SET password = ? WHERE id = ?",
+                    [syncedHash, user.id]
+                );
+                passwordValid = true;
+            }
+        }
+
+        if (!user || !passwordValid) {
             return res.status(401).json({
                 message: "Invalid email or password."
             });
@@ -338,6 +404,55 @@ router.post("/reset-password", authLimiter, async (req, res) => {
 
         res.status(500).json({
             message: "Unable to reset password."
+        });
+    }
+});
+
+// Verify email exists and ensure Firebase Auth user before sending Firebase reset link
+router.post("/prepare-firebase-reset", authLimiter, async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== "string") {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (
+            !normalizedEmail ||
+            normalizedEmail.length > 255 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        const [users] = await db.execute(
+            "SELECT id, email FROM users WHERE LOWER(email) = ? LIMIT 1",
+            [normalizedEmail]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({
+                message: "No account found with that email address."
+            });
+        }
+
+        const tempPassword = crypto.randomBytes(24).toString("hex");
+        await ensureFirebaseUser(normalizedEmail, tempPassword);
+
+        res.json({
+            message: "Ready to send Firebase password reset link."
+        });
+    } catch (error) {
+        console.error("Prepare Firebase reset error:", error.message);
+
+        res.status(500).json({
+            message: "Unable to process password reset request."
         });
     }
 });

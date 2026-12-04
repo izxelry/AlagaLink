@@ -1,29 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HeartPulse, ArrowLeft } from "lucide-react";
+import {
+  confirmPasswordReset,
+  sendPasswordResetEmail,
+  verifyPasswordResetCode
+} from "firebase/auth";
 import "./AuthPage.css";
 import { API_BASE_URL } from "../api/config";
+import { firebaseAuth, isFirebaseConfigured } from "../firebase";
 
 const API_URL = `${API_BASE_URL}/auth`;
 
-function AuthPage({ onBack, onLogin }) {
-  const [mode, setMode] = useState("login"); // "login" | "register" | "forgot" | "reset"
+function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) {
+  const [mode, setMode] = useState(() => (initialResetCode ? "confirm-reset" : "login")); // "login" | "register" | "forgot" | "confirm-reset"
 
   const [form, setForm] = useState({
     full_name: "",
     email: "",
     password: "",
-    code: "",
     confirmPassword: ""
   });
 
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
-  const [issuedResetCode, setIssuedResetCode] = useState("");
   const [loading, setLoading] = useState(false);
 
   const isRegister = mode === "register";
   const isForgot = mode === "forgot";
-  const isReset = mode === "reset";
+  const isConfirmReset = mode === "confirm-reset";
+
+  useEffect(() => {
+    if (!initialResetCode || !isFirebaseConfigured || !firebaseAuth) {
+      return;
+    }
+
+    let cancelled = false;
+    verifyPasswordResetCode(firebaseAuth, initialResetCode)
+      .then((email) => {
+        if (!cancelled) {
+          setForm((prev) => ({ ...prev, email }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsError(true);
+          setMessage("This password reset link is invalid or has expired.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialResetCode]);
 
   function handleChange(event) {
     setForm({
@@ -33,15 +61,16 @@ function AuthPage({ onBack, onLogin }) {
   }
 
   function switchMode(nextMode) {
+    if (isConfirmReset && onClearResetCode) {
+      onClearResetCode();
+    }
     setMode(nextMode);
     setMessage("");
     setIsError(false);
-    setIssuedResetCode("");
     setForm((prev) => ({
       full_name: "",
-      email: nextMode === "forgot" || nextMode === "reset" ? prev.email : "",
+      email: nextMode === "forgot" ? prev.email : "",
       password: "",
-      code: "",
       confirmPassword: ""
     }));
   }
@@ -54,31 +83,77 @@ function AuthPage({ onBack, onLogin }) {
     setIsError(false);
 
     try {
-      if (isReset && form.password !== form.confirmPassword) {
-        throw new Error("Passwords do not match.");
+      if (isForgot) {
+        if (!isFirebaseConfigured || !firebaseAuth) {
+          throw new Error(
+            "Firebase is not configured yet. Please add your VITE_FIREBASE_* environment variables."
+          );
+        }
+
+        const normalizedEmail = form.email.trim().toLowerCase();
+
+        const response = await fetch(`${API_URL}/prepare-firebase-reset`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ email: normalizedEmail })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message);
+        }
+
+        await sendPasswordResetEmail(firebaseAuth, normalizedEmail);
+
+        setMessage(
+          `A password reset link has been sent to ${normalizedEmail}. Please check your Gmail inbox (and spam folder).`
+        );
+        return;
       }
 
-      let endpoint = "login";
-      let payload = { email: form.email, password: form.password };
+      if (isConfirmReset) {
+        if (!isFirebaseConfigured || !firebaseAuth || !initialResetCode) {
+          throw new Error("Invalid or expired password reset link.");
+        }
 
-      if (isRegister) {
-        endpoint = "register";
-        payload = {
-          full_name: form.full_name,
+        if (form.password.length < 8) {
+          throw new Error("Password must have at least 8 characters.");
+        }
+
+        if (form.password !== form.confirmPassword) {
+          throw new Error("Passwords do not match.");
+        }
+
+        await confirmPasswordReset(firebaseAuth, initialResetCode, form.password);
+
+        if (onClearResetCode) {
+          onClearResetCode();
+        }
+
+        setMode("login");
+        setMessage("Password reset successful. You can now sign in with your new password.");
+        setForm({
+          full_name: "",
           email: form.email,
-          password: form.password
-        };
-      } else if (isForgot) {
-        endpoint = "forgot-password";
-        payload = { email: form.email };
-      } else if (isReset) {
-        endpoint = "reset-password";
-        payload = {
-          email: form.email,
-          code: form.code,
-          newPassword: form.password
-        };
+          password: "",
+          confirmPassword: ""
+        });
+        return;
       }
+
+      const endpoint = isRegister ? "register" : "login";
+      const payload = isRegister
+        ? {
+            full_name: form.full_name,
+            email: form.email,
+            password: form.password
+          }
+        : {
+            email: form.email,
+            password: form.password
+          };
 
       const response = await fetch(`${API_URL}/${endpoint}`, {
         method: "POST",
@@ -101,28 +176,6 @@ function AuthPage({ onBack, onLogin }) {
           full_name: "",
           email: form.email,
           password: "",
-          code: "",
-          confirmPassword: ""
-        });
-      } else if (isForgot) {
-        setMode("reset");
-        setIssuedResetCode(data.resetCode || "");
-        setMessage(data.message);
-        setForm((prev) => ({
-          ...prev,
-          password: "",
-          code: "",
-          confirmPassword: ""
-        }));
-      } else if (isReset) {
-        setMode("login");
-        setIssuedResetCode("");
-        setMessage(data.message);
-        setForm({
-          full_name: "",
-          email: form.email,
-          password: "",
-          code: "",
           confirmPassword: ""
         });
       } else {
@@ -131,7 +184,6 @@ function AuthPage({ onBack, onLogin }) {
           user: data.user
         });
       }
-
     } catch (error) {
       setIsError(true);
       setMessage(error.message || "Something went wrong.");
@@ -143,17 +195,17 @@ function AuthPage({ onBack, onLogin }) {
   const heading = isRegister
     ? "Create your account"
     : isForgot
-      ? "Forgot password"
-      : isReset
-        ? "Reset your password"
+      ? "Reset Password"
+      : isConfirmReset
+        ? "Set New Password"
         : "Welcome back";
 
   const description = isRegister
     ? "Register as a Makati resident."
     : isForgot
-      ? "Enter your registered email address to receive a 6-digit reset code."
-      : isReset
-        ? "Enter the 6-digit reset code and choose a new password."
+      ? "Enter your registered Gmail or email address and we will send you a password reset link."
+      : isConfirmReset
+        ? "Enter your new password below."
         : "Sign in to access your healthcare services.";
 
   return (
@@ -179,12 +231,6 @@ function AuthPage({ onBack, onLogin }) {
           </div>
         )}
 
-        {isReset && issuedResetCode && (
-          <div className="auth-info">
-            Your verification code: <strong>{issuedResetCode}</strong>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit}>
           {isRegister && (
             <div className="form-group">
@@ -202,33 +248,17 @@ function AuthPage({ onBack, onLogin }) {
             </div>
           )}
 
-          <div className="form-group">
-            <label htmlFor="email">Email Address</label>
-            <input
-              id="email"
-              type="email"
-              name="email"
-              placeholder="Enter your email"
-              value={form.email}
-              onChange={handleChange}
-              autoComplete="email"
-              required
-            />
-          </div>
-
-          {isReset && (
+          {!isConfirmReset && (
             <div className="form-group">
-              <label htmlFor="code">6-Digit Reset Code</label>
+              <label htmlFor="email">Email Address</label>
               <input
-                id="code"
-                type="text"
-                name="code"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                placeholder="Enter 6-digit code"
-                value={form.code}
+                id="email"
+                type="email"
+                name="email"
+                placeholder="Enter your email"
+                value={form.email}
                 onChange={handleChange}
+                autoComplete="email"
                 required
               />
             </div>
@@ -238,7 +268,7 @@ function AuthPage({ onBack, onLogin }) {
             <div className="form-group">
               <div className="form-label-row">
                 <label htmlFor="password">
-                  {isReset ? "New Password" : "Password"}
+                  {isConfirmReset ? "New Password" : "Password"}
                 </label>
                 {mode === "login" && (
                   <button
@@ -255,19 +285,19 @@ function AuthPage({ onBack, onLogin }) {
                 id="password"
                 type="password"
                 name="password"
-                placeholder={isReset ? "Enter new password" : "Enter your password"}
+                placeholder={isConfirmReset ? "Enter new password" : "Enter your password"}
                 value={form.password}
                 onChange={handleChange}
-                minLength={isRegister || isReset ? 8 : undefined}
+                minLength={isRegister || isConfirmReset ? 8 : undefined}
                 autoComplete={
-                  isRegister || isReset ? "new-password" : "current-password"
+                  isRegister || isConfirmReset ? "new-password" : "current-password"
                 }
                 required
               />
             </div>
           )}
 
-          {isReset && (
+          {isConfirmReset && (
             <div className="form-group">
               <label htmlFor="confirmPassword">Confirm New Password</label>
               <input
@@ -294,15 +324,15 @@ function AuthPage({ onBack, onLogin }) {
               : isRegister
                 ? "Create Account"
                 : isForgot
-                  ? "Send Reset Code"
-                  : isReset
+                  ? "Send Reset Link"
+                  : isConfirmReset
                     ? "Reset Password"
                     : "Sign In"}
           </button>
         </form>
 
         <p className="auth-switch">
-          {isForgot || isReset ? (
+          {isForgot || isConfirmReset ? (
             <>
               Remembered your password?
               <button
