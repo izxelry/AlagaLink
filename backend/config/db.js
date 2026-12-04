@@ -34,7 +34,11 @@ function resolveCaCertificate() {
 }
 
 const ca = resolveCaCertificate();
-const ssl = !isLocalHost
+const useTls = process.env.MYSQL_TLS
+    ? process.env.MYSQL_TLS.toLowerCase() === "true"
+    : !isLocalHost;
+
+const ssl = useTls
     ? {
         minVersion: "TLSv1.2",
         rejectUnauthorized: true,
