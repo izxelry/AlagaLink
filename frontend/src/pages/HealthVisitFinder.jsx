@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { visitApi } from "../api/visitApi";
+import { HOURLY_SLOTS, formatTime12h, slotKey } from "../api/hourlySlots";
 import { directory } from "./makatiFacilities";
 import VisitCalendar from "./VisitCalendar";
 
@@ -31,6 +32,7 @@ export default function HealthVisitFinder({ session }) {
   const [selectedService, setSelectedService] = useState("");
   const [selectedCenter, setSelectedCenter] = useState("");
   const [date, setDate] = useState("");
+  const [slotFilter, setSlotFilter] = useState("");
   const [dependentId, setDependentId] = useState("");
 
   const [saving, setSaving] = useState(false);
@@ -163,7 +165,9 @@ export default function HealthVisitFinder({ session }) {
   );
 
   const availableOnDate = serviceSchedules.filter((schedule) =>
-    schedule.appointment_date === date && Number(schedule.remaining_slots) > 0
+    schedule.appointment_date === date &&
+    Number(schedule.remaining_slots) > 0 &&
+    (!slotFilter || slotKey(schedule.start_time, schedule.end_time) === slotFilter)
   );
 
   const preferredSchedules = availableOnDate.filter((schedule) =>
@@ -268,6 +272,22 @@ export default function HealthVisitFinder({ session }) {
               ))}
             </select>
           </label>
+
+          <label>
+            Time Slot (Per Hour)
+            <select
+              value={slotFilter}
+              disabled={saving}
+              onChange={(event) => setSlotFilter(event.target.value)}
+            >
+              <option value="">All Hourly Slots</option>
+              {HOURLY_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -320,7 +340,7 @@ export default function HealthVisitFinder({ session }) {
                 <p className="center-barangay">Barangay {schedule.barangay}</p>
                 <p className="center-detail">{schedule.service_name}</p>
                 <p className="center-detail">
-                  {schedule.start_time}–{schedule.end_time} PHT ·{" "}
+                  {formatTime12h(schedule.start_time)} – {formatTime12h(schedule.end_time)} PHT ·{" "}
                   {schedule.remaining_slots} slots left
                 </p>
 

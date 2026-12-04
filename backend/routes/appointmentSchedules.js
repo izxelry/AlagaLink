@@ -97,12 +97,7 @@ router.get(
                         '%H:%i'
                     ) AS end_time,
                     aps.max_slots,
-                    GREATEST(0, aps.max_slots - (
-                        SELECT COUNT(*)
-                        FROM appointments a
-                        WHERE a.schedule_id = aps.id
-                          AND a.status IN ('confirmed', 'completed')
-                    )) AS remaining_slots,
+                    GREATEST(0, aps.max_slots - COALESCE(booked.booked_count, 0)) AS remaining_slots,
                     aps.status,
                     hs.service_name,
                     hs.category,
@@ -114,6 +109,13 @@ router.get(
                     ON aps.health_service_id = hs.id
                 INNER JOIN health_centers hc
                     ON hs.health_center_id = hc.id
+                LEFT JOIN (
+                    SELECT schedule_id, COUNT(*) AS booked_count
+                    FROM appointments
+                    WHERE status IN ('confirmed', 'completed')
+                    GROUP BY schedule_id
+                ) booked
+                    ON booked.schedule_id = aps.id
             `;
 
             if (req.user.role === "resident") {

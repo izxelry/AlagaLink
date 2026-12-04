@@ -16,6 +16,7 @@ import "./HealthCenters.css";
 import "./HealthServices.css";
 import "./AppointmentSchedules.css";
 import { API_BASE_URL } from "../api/config";
+import { HOURLY_SLOTS, formatTime12h, slotKey } from "../api/hourlySlots";
 
 const API_URL = API_BASE_URL;
 
@@ -23,7 +24,7 @@ const initialForm = {
   health_service_id: "",
   appointment_date: "",
   start_time: "08:00",
-  end_time: "12:00",
+  end_time: "09:00",
   max_slots: 10,
   status: "open"
 };
@@ -72,8 +73,11 @@ function AppointmentSchedules({ session }) {
   const [form, setForm] = useState(initialForm);
 
   const [selectedCenter, setSelectedCenter] = useState("");
+  const [centerFilter, setCenterFilter] = useState("");
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [slotFilter, setSlotFilter] = useState("");
+  const [page, setPage] = useState(1);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -275,11 +279,28 @@ function AppointmentSchedules({ session }) {
       schedule.service_name.toLowerCase().includes(keyword) ||
       schedule.health_center_name.toLowerCase().includes(keyword);
 
+    const matchesCenter =
+      !centerFilter || String(schedule.health_center_id) === centerFilter;
+
     const matchesDate =
       !dateFilter || schedule.appointment_date === dateFilter;
 
-    return matchesSearch && matchesDate;
+    const matchesSlot =
+      !slotFilter || slotKey(schedule.start_time, schedule.end_time) === slotFilter;
+
+    return matchesSearch && matchesCenter && matchesDate && matchesSlot;
   });
+
+  const pageSize = 24;
+  const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedSchedules = filteredSchedules.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+
+  const currentSlotKey = slotKey(form.start_time, form.end_time);
+  const hasMatchingPresetSlot = HOURLY_SLOTS.some((slot) => slot.key === currentSlotKey);
 
   return (
     <section className="appointment-schedules-module">
@@ -293,17 +314,57 @@ function AppointmentSchedules({ session }) {
             type="search"
             placeholder="Search appointment schedules..."
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
           />
         </div>
+
+        <select
+          className="service-filter"
+          aria-label="Filter by health center"
+          value={centerFilter}
+          onChange={(event) => {
+            setCenterFilter(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All Health Centers</option>
+          {centers.map((center) => (
+            <option key={center.id} value={center.id}>
+              {center.name}
+            </option>
+          ))}
+        </select>
 
         <input
           type="date"
           className="service-filter"
           aria-label="Filter by appointment date"
           value={dateFilter}
-          onChange={(event) => setDateFilter(event.target.value)}
+          onChange={(event) => {
+            setDateFilter(event.target.value);
+            setPage(1);
+          }}
         />
+
+        <select
+          className="service-filter"
+          aria-label="Filter by hourly time slot"
+          value={slotFilter}
+          onChange={(event) => {
+            setSlotFilter(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All Time Slots</option>
+          {HOURLY_SLOTS.map((slot) => (
+            <option key={slot.key} value={slot.key}>
+              {slot.label}
+            </option>
+          ))}
+        </select>
 
         {canManage && (
           <button
@@ -415,27 +476,27 @@ function AppointmentSchedules({ session }) {
               </label>
 
               <label>
-                Start Time
+                Time Slot (Per Hour)
 
-                <input
-                  type="time"
-                  name="start_time"
-                  value={form.start_time}
-                  onChange={handleChange}
+                <select
+                  value={currentSlotKey}
+                  onChange={(event) => {
+                    const [start_time, end_time] = event.target.value.split("-");
+                    setForm((current) => ({ ...current, start_time, end_time }));
+                  }}
                   required
-                />
-              </label>
-
-              <label>
-                End Time
-
-                <input
-                  type="time"
-                  name="end_time"
-                  value={form.end_time}
-                  onChange={handleChange}
-                  required
-                />
+                >
+                  {!hasMatchingPresetSlot && form.start_time && form.end_time && (
+                    <option value={currentSlotKey}>
+                      {formatTime12h(form.start_time)} - {formatTime12h(form.end_time)}
+                    </option>
+                  )}
+                  {HOURLY_SLOTS.map((slot) => (
+                    <option key={slot.key} value={slot.key}>
+                      {slot.label}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <label>
@@ -492,9 +553,39 @@ function AppointmentSchedules({ session }) {
           No appointment schedules found.
         </p>
       ) : (
-        <div className="health-center-grid">
+        <>
+          <div className="centers-toolbar">
+            <p className="center-detail">
+              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredSchedules.length)} of {filteredSchedules.length} schedules
+            </p>
+            {totalPages > 1 && (
+              <div className="center-form-actions" style={{ marginTop: 0 }}>
+                <button
+                  type="button"
+                  className="cancel-center-button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </button>
+                <span className="center-detail" style={{ margin: "0 6px" }}>
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="cancel-center-button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
 
-          {filteredSchedules.map((schedule) => (
+          <div className="health-center-grid">
+
+          {pagedSchedules.map((schedule) => (
             <article
               className="health-center-card"
               key={schedule.id}
@@ -573,7 +664,8 @@ function AppointmentSchedules({ session }) {
             </article>
           ))}
 
-        </div>
+          </div>
+        </>
       )}
 
     </section>
