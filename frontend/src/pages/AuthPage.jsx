@@ -6,17 +6,24 @@ import { API_BASE_URL } from "../api/config";
 const API_URL = `${API_BASE_URL}/auth`;
 
 function AuthPage({ onBack, onLogin }) {
-  const [isRegister, setIsRegister] = useState(false);
+  const [mode, setMode] = useState("login"); // "login" | "register" | "forgot" | "reset"
 
   const [form, setForm] = useState({
     full_name: "",
     email: "",
-    password: ""
+    password: "",
+    code: "",
+    confirmPassword: ""
   });
 
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
+  const [issuedResetCode, setIssuedResetCode] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isRegister = mode === "register";
+  const isForgot = mode === "forgot";
+  const isReset = mode === "reset";
 
   function handleChange(event) {
     setForm({
@@ -25,11 +32,18 @@ function AuthPage({ onBack, onLogin }) {
     });
   }
 
-  function switchMode() {
-    setIsRegister(!isRegister);
+  function switchMode(nextMode) {
+    setMode(nextMode);
     setMessage("");
     setIsError(false);
-    setForm({ full_name: "", email: "", password: "" });
+    setIssuedResetCode("");
+    setForm((prev) => ({
+      full_name: "",
+      email: nextMode === "forgot" || nextMode === "reset" ? prev.email : "",
+      password: "",
+      code: "",
+      confirmPassword: ""
+    }));
   }
 
   async function handleSubmit(event) {
@@ -40,14 +54,38 @@ function AuthPage({ onBack, onLogin }) {
     setIsError(false);
 
     try {
-      const endpoint = isRegister ? "register" : "login";
+      if (isReset && form.password !== form.confirmPassword) {
+        throw new Error("Passwords do not match.");
+      }
+
+      let endpoint = "login";
+      let payload = { email: form.email, password: form.password };
+
+      if (isRegister) {
+        endpoint = "register";
+        payload = {
+          full_name: form.full_name,
+          email: form.email,
+          password: form.password
+        };
+      } else if (isForgot) {
+        endpoint = "forgot-password";
+        payload = { email: form.email };
+      } else if (isReset) {
+        endpoint = "reset-password";
+        payload = {
+          email: form.email,
+          code: form.code,
+          newPassword: form.password
+        };
+      }
 
       const response = await fetch(`${API_URL}/${endpoint}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(form)
+        body: JSON.stringify(payload)
       });
 
       const data = await response.json();
@@ -57,13 +95,35 @@ function AuthPage({ onBack, onLogin }) {
       }
 
       if (isRegister) {
-        setIsRegister(false);
+        setMode("login");
         setMessage("Account created successfully. You can now sign in.");
-
         setForm({
           full_name: "",
           email: form.email,
-          password: ""
+          password: "",
+          code: "",
+          confirmPassword: ""
+        });
+      } else if (isForgot) {
+        setMode("reset");
+        setIssuedResetCode(data.resetCode || "");
+        setMessage(data.message);
+        setForm((prev) => ({
+          ...prev,
+          password: "",
+          code: "",
+          confirmPassword: ""
+        }));
+      } else if (isReset) {
+        setMode("login");
+        setIssuedResetCode("");
+        setMessage(data.message);
+        setForm({
+          full_name: "",
+          email: form.email,
+          password: "",
+          code: "",
+          confirmPassword: ""
         });
       } else {
         onLogin({
@@ -80,6 +140,22 @@ function AuthPage({ onBack, onLogin }) {
     }
   }
 
+  const heading = isRegister
+    ? "Create your account"
+    : isForgot
+      ? "Forgot password"
+      : isReset
+        ? "Reset your password"
+        : "Welcome back";
+
+  const description = isRegister
+    ? "Register as a Makati resident."
+    : isForgot
+      ? "Enter your registered email address to receive a 6-digit reset code."
+      : isReset
+        ? "Enter the 6-digit reset code and choose a new password."
+        : "Sign in to access your healthcare services.";
+
   return (
     <main className="auth-page">
       <button className="back-button" onClick={onBack}>
@@ -93,19 +169,19 @@ function AuthPage({ onBack, onLogin }) {
           <h1>AlagaLink</h1>
         </div>
 
-        <h2>
-          {isRegister ? "Create your account" : "Welcome back"}
-        </h2>
+        <h2>{heading}</h2>
 
-        <p className="auth-description">
-          {isRegister
-            ? "Register as a Makati resident."
-            : "Sign in to access your healthcare services."}
-        </p>
+        <p className="auth-description">{description}</p>
 
         {message && (
           <div className={isError ? "auth-error" : "auth-success"}>
             {message}
+          </div>
+        )}
+
+        {isReset && issuedResetCode && (
+          <div className="auth-info">
+            Your verification code: <strong>{issuedResetCode}</strong>
           </div>
         )}
 
@@ -140,22 +216,73 @@ function AuthPage({ onBack, onLogin }) {
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              name="password"
-              placeholder="Enter your password"
-              value={form.password}
-              onChange={handleChange}
-              minLength={isRegister ? 8 : undefined}
-              autoComplete={
-                isRegister ? "new-password" : "current-password"
-              }
-              required
-            />
-          </div>
+          {isReset && (
+            <div className="form-group">
+              <label htmlFor="code">6-Digit Reset Code</label>
+              <input
+                id="code"
+                type="text"
+                name="code"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                placeholder="Enter 6-digit code"
+                value={form.code}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          )}
+
+          {!isForgot && (
+            <div className="form-group">
+              <div className="form-label-row">
+                <label htmlFor="password">
+                  {isReset ? "New Password" : "Password"}
+                </label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    className="forgot-link"
+                    onClick={() => switchMode("forgot")}
+                    disabled={loading}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <input
+                id="password"
+                type="password"
+                name="password"
+                placeholder={isReset ? "Enter new password" : "Enter your password"}
+                value={form.password}
+                onChange={handleChange}
+                minLength={isRegister || isReset ? 8 : undefined}
+                autoComplete={
+                  isRegister || isReset ? "new-password" : "current-password"
+                }
+                required
+              />
+            </div>
+          )}
+
+          {isReset && (
+            <div className="form-group">
+              <label htmlFor="confirmPassword">Confirm New Password</label>
+              <input
+                id="confirmPassword"
+                type="password"
+                name="confirmPassword"
+                placeholder="Confirm new password"
+                value={form.confirmPassword}
+                onChange={handleChange}
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </div>
+          )}
 
           <button
             type="submit"
@@ -166,18 +293,40 @@ function AuthPage({ onBack, onLogin }) {
               ? "Please wait..."
               : isRegister
                 ? "Create Account"
-                : "Sign In"}
+                : isForgot
+                  ? "Send Reset Code"
+                  : isReset
+                    ? "Reset Password"
+                    : "Sign In"}
           </button>
         </form>
 
         <p className="auth-switch">
-          {isRegister
-            ? "Already have an account?"
-            : "Don't have an account?"}
-
-          <button onClick={switchMode} disabled={loading}>
-            {isRegister ? "Sign In" : "Register"}
-          </button>
+          {isForgot || isReset ? (
+            <>
+              Remembered your password?
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                disabled={loading}
+              >
+                Sign In
+              </button>
+            </>
+          ) : (
+            <>
+              {isRegister
+                ? "Already have an account?"
+                : "Don't have an account?"}
+              <button
+                type="button"
+                onClick={() => switchMode(isRegister ? "login" : "register")}
+                disabled={loading}
+              >
+                {isRegister ? "Sign In" : "Register"}
+              </button>
+            </>
+          )}
         </p>
       </div>
     </main>

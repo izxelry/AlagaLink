@@ -116,8 +116,34 @@
   font-weight: 600;
 }
 
+.form-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.form-label-row label {
+  margin-bottom: 0;
+}
+
+.forgot-link {
+  border: none;
+  background: transparent;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
 .auth-error,
-.auth-success {
+.auth-success,
+.auth-info {
   padding: 12px;
   border-radius: 8px;
   font-size: 14px;
@@ -132,6 +158,12 @@
 .auth-success {
   color: #166534;
   background: #dcfce7;
+}
+
+.auth-info {
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
 }
 
 .welcome-dashboard {

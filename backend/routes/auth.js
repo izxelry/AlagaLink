@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -5,6 +6,33 @@ const { rateLimit } = require("express-rate-limit");
 const db = require("../config/db");
 
 const router = express.Router();
+
+let passwordResetsReadyPromise = null;
+
+function ensurePasswordResetsTable() {
+    if (!passwordResetsReadyPromise) {
+        passwordResetsReadyPromise = db.execute(`
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                token_hash VARCHAR(64) NOT NULL,
+                expires_at DATETIME NOT NULL,
+                used_at DATETIME NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_password_resets_user_token (user_id, token_hash),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB
+        `).catch((err) => {
+            passwordResetsReadyPromise = null;
+            throw err;
+        });
+    }
+    return passwordResetsReadyPromise;
+}
+
+function hashResetCode(code) {
+    return crypto.createHash("sha256").update(code).digest("hex");
+}
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -49,6 +77,17 @@ router.post("/register", authLimiter, async (req, res) => {
         ) {
             return res.status(400).json({
                 message: "Password must have at least 8 characters and at most 72 bytes."
+            });
+        }
+
+        const [existingUsers] = await db.execute(
+            "SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1",
+            [normalizedEmail]
+        );
+
+        if (existingUsers.length > 0) {
+            return res.status(409).json({
+                message: "Email is already registered."
             });
         }
 
@@ -137,6 +176,168 @@ router.post("/login", authLimiter, async (req, res) => {
 
         res.status(500).json({
             message: "Login failed."
+        });
+    }
+});
+
+// Request password reset code
+router.post("/forgot-password", authLimiter, async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== "string") {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (
+            !normalizedEmail ||
+            normalizedEmail.length > 255 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        await ensurePasswordResetsTable();
+
+        const [users] = await db.execute(
+            "SELECT id, email FROM users WHERE LOWER(email) = ? LIMIT 1",
+            [normalizedEmail]
+        );
+
+        const user = users[0];
+
+        if (!user) {
+            return res.status(404).json({
+                message: "No account found with that email address."
+            });
+        }
+
+        const resetCode = crypto.randomInt(100000, 1000000).toString();
+        const tokenHash = hashResetCode(resetCode);
+
+        await db.execute(
+            "UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL",
+            [user.id]
+        );
+
+        await db.execute(
+            `INSERT INTO password_resets (user_id, token_hash, expires_at)
+             VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))`,
+            [user.id, tokenHash]
+        );
+
+        res.json({
+            message: "Password reset code generated. It expires in 15 minutes.",
+            ...(!process.env.SMTP_HOST ? { resetCode } : {})
+        });
+    } catch (error) {
+        console.error("Forgot password error:", error.message);
+
+        res.status(500).json({
+            message: "Unable to process password reset request."
+        });
+    }
+});
+
+// Reset password using verification code
+router.post("/reset-password", authLimiter, async (req, res) => {
+    try {
+        const { email, code, newPassword } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof code !== "string" ||
+            typeof newPassword !== "string"
+        ) {
+            return res.status(400).json({
+                message: "Email, reset code, and new password are required."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const trimmedCode = code.trim();
+
+        if (
+            !normalizedEmail ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+            !/^\d{6}$/.test(trimmedCode)
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid email and 6-digit reset code."
+            });
+        }
+
+        if (
+            newPassword.length < 8 ||
+            Buffer.byteLength(newPassword, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                message: "Password must have at least 8 characters and at most 72 bytes."
+            });
+        }
+
+        await ensurePasswordResetsTable();
+
+        const [users] = await db.execute(
+            "SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1",
+            [normalizedEmail]
+        );
+
+        const user = users[0];
+
+        if (!user) {
+            return res.status(400).json({
+                message: "Invalid or expired reset code."
+            });
+        }
+
+        const tokenHash = hashResetCode(trimmedCode);
+
+        const [resets] = await db.execute(
+            `SELECT id FROM password_resets
+             WHERE user_id = ?
+               AND token_hash = ?
+               AND used_at IS NULL
+               AND expires_at > NOW()
+             ORDER BY id DESC
+             LIMIT 1`,
+            [user.id, tokenHash]
+        );
+
+        const resetRecord = resets[0];
+
+        if (!resetRecord) {
+            return res.status(400).json({
+                message: "Invalid or expired reset code."
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+        await db.execute(
+            "UPDATE users SET password = ? WHERE id = ?",
+            [hashedPassword, user.id]
+        );
+
+        await db.execute(
+            "UPDATE password_resets SET used_at = NOW() WHERE id = ?",
+            [resetRecord.id]
+        );
+
+        res.json({
+            message: "Password reset successful. You can now sign in."
+        });
+    } catch (error) {
+        console.error("Reset password error:", error.message);
+
+        res.status(500).json({
+            message: "Unable to reset password."
         });
     }
 });

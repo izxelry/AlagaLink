@@ -187,4 +187,17 @@ CREATE TABLE IF NOT EXISTS transport_requests (
     UNIQUE KEY uq_transport_appointment (appointment_id),
     FOREIGN KEY (appointment_id)
         REFERENCES appointments(id) ON DELETE RESTRICT
-) ENGINE=InnoDB;    
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash VARCHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    KEY idx_password_resets_user_token (user_id, token_hash),
+    FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
