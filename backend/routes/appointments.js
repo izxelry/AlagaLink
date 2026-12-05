@@ -1,3 +1,4 @@
+const { getSettings } = require("../services/settings");
 const express = require("express");
 const db = require("../config/db");
 const {
@@ -109,9 +110,19 @@ router.post("/", async (req, res, next) => {
     let connection;
 
     try {
+        const settings = await getSettings();
         connection = await db.getConnection();
         await connection.beginTransaction();
 
+        await connection.execute("SELECT id FROM users WHERE id = ? FOR UPDATE", [req.user.id]);
+        const [[usageTotal]] = await connection.execute(`SELECT COUNT(*) AS total FROM appointments a
+            JOIN appointment_schedules aps ON aps.id = a.schedule_id
+            WHERE a.resident_id = ? AND a.status = 'confirmed'
+            AND TIMESTAMP(aps.appointment_date, aps.end_time) > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)`, [req.user.id]);
+        if (usageTotal.total >= settings.max_active_bookings_per_resident) {
+            await connection.rollback();
+            return res.status(409).json({ message: `You may have up to ${settings.max_active_bookings_per_resident} active bookings.` });
+        }
         const schedule = await lockSchedule(connection, scheduleId);
 
         if (!isBookable(schedule)) {

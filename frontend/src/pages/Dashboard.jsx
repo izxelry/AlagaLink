@@ -44,7 +44,8 @@ const dashboardConfig = {
       { label: "My Appointments", icon: CalendarDays },
       { label: "My Dependents", icon: UsersRound },
       { label: "Patient Transport", icon: CarFront },
-      { label: "Medicine Refills", icon: Pill }
+      { label: "Medicine Refills", icon: Pill },
+      { label: "System Settings", icon: Settings }
     ]
   },
 
@@ -90,11 +91,36 @@ const dashboardConfig = {
 function Dashboard({ session, onLogout }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [profile, setProfile] = useState(null);
+  const [portalSettings, setPortalSettings] = useState(null);
+  const [settingsError, setSettingsError] = useState("");
   const [error, setError] = useState("");
 
   const { token, user } = session;
   const role = user.role;
   const config = dashboardConfig[role];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function refreshSettings() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/portal-tools/settings`, {
+          headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal
+        });
+        if (!response.ok) throw new Error("Could not load portal settings. Please try again.");
+        const settings = await response.json();
+        if (!controller.signal.aborted) {
+          setPortalSettings(settings);
+          setSettingsError("");
+          document.title = `${settings.site_name} | Connected Healthcare`;
+          if (!localStorage.getItem("alagalink-theme")) document.documentElement.dataset.theme = settings.default_theme;
+        }
+      } catch (error) { if (!controller.signal.aborted) setSettingsError(error.message); }
+    }
+    refreshSettings();
+    const timer = window.setInterval(refreshSettings, 5000);
+    window.addEventListener("focus", refreshSettings);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refreshSettings); };
+  }, [token]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -153,6 +179,7 @@ function Dashboard({ session, onLogout }) {
         return <Dependents session={session} />;
 
       case "Patient Transport":
+        if (portalSettings?.allow_transport_requests === false) return <p role="status">Patient transport requests are currently disabled.</p>;
         return <PatientTransport session={session} />;
 
       case "Transport Requests":
@@ -173,7 +200,7 @@ function Dashboard({ session, onLogout }) {
         return <UserManagement session={session} />;
 
       case "System Settings":
-        return <SystemSettings session={session} />;
+        return role === "resident" ? <ResidentSettings /> : <SystemSettings session={session} />;
 
       case "Ask AlagaLink":
         return (
@@ -190,6 +217,16 @@ function Dashboard({ session, onLogout }) {
           </section>
         );
     }
+  }
+
+  if (role === "resident" && (!portalSettings || portalSettings.maintenance_mode)) {
+    return <main className="dashboard-loading">
+      <h1>{portalSettings?.maintenance_mode ? "Server is down or under construction" : "Loading portal status?"}</h1>
+      {settingsError && <p role="alert">{settingsError}</p>}
+      {portalSettings?.support_email && <p>Support email: {portalSettings.support_email}</p>}
+      {portalSettings?.support_phone && <p>Support hotline: {portalSettings.support_phone}</p>}
+      <button type="button" onClick={onLogout}>Logout</button>
+    </main>;
   }
 
   if (error || !config) {
@@ -217,10 +254,11 @@ function Dashboard({ session, onLogout }) {
       <aside className="sidebar">
         <div className="sidebar-brand">
           <HeartPulse size={32} />
-          <h2>AlagaLink</h2>
+          <h2>{portalSettings?.site_name || "AlagaLink"}</h2>
         </div>
 
         <p className="sidebar-role">{config.title}</p>
+        {portalSettings && <p className="sidebar-role">{portalSettings.support_email}<br />{portalSettings.support_phone}</p>}
 
         <nav className="sidebar-menu" aria-label="Dashboard navigation">
           <button
@@ -233,7 +271,7 @@ function Dashboard({ session, onLogout }) {
             Dashboard
           </button>
 
-          {config.menu.map(({ label, icon: Icon }) => (
+          {config.menu.filter((item) => item.label !== "Patient Transport" || portalSettings?.allow_transport_requests !== false).map(({ label, icon: Icon }) => (
             <button
               type="button"
               key={label}
@@ -280,7 +318,7 @@ function Dashboard({ session, onLogout }) {
             </section>
 
             <div className="dashboard-grid">
-              {config.menu.map(({ label, icon: Icon }) => (
+              {config.menu.filter((item) => item.label !== "Patient Transport" || portalSettings?.allow_transport_requests !== false).map(({ label, icon: Icon }) => (
                 <button
                   type="button"
                   className="dashboard-card"
@@ -305,3 +343,13 @@ function Dashboard({ session, onLogout }) {
 }
 
 export default Dashboard;
+function ResidentSettings() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "light");
+  function changeTheme(event) {
+    const value = event.target.value;
+    document.documentElement.dataset.theme = value;
+    setTheme(value);
+    try { localStorage.setItem("alagalink-theme", value); } catch { /* Theme still applies to this visit. */ }
+  }
+  return <section className="visit-panel"><h3>System Settings</h3><label htmlFor="resident-theme">Appearance</label><select id="resident-theme" value={theme} onChange={changeTheme}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></section>;
+}

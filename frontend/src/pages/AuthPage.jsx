@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HeartPulse, ArrowLeft } from "lucide-react";
+import { HeartPulse, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import {
   confirmPasswordReset,
   sendPasswordResetEmail,
@@ -11,7 +11,7 @@ import { firebaseAuth, isFirebaseConfigured } from "../firebase";
 
 const API_URL = `${API_BASE_URL}/auth`;
 
-function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) {
+function AuthPage({ settings, onBack, onLogin, initialResetCode = "", onClearResetCode }) {
   const [mode, setMode] = useState(() => (initialResetCode ? "confirm-reset" : "login")); // "login" | "register" | "forgot" | "confirm-reset"
 
   const [form, setForm] = useState({
@@ -21,6 +21,7 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
     confirmPassword: ""
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -64,6 +65,7 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
     if (isConfirmReset && onClearResetCode) {
       onClearResetCode();
     }
+    setShowPassword(false);
     setMode(nextMode);
     setMessage("");
     setIsError(false);
@@ -83,6 +85,9 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
     setIsError(false);
 
     try {
+      if (isRegister && (settings?.allow_registration === false || settings?.maintenance_mode)) {
+        throw new Error(settings.maintenance_mode ? "Server is down or under construction" : "New resident registration is currently disabled.");
+      }
       if (isForgot) {
         if (!isFirebaseConfigured || !firebaseAuth) {
           throw new Error(
@@ -281,9 +286,10 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
                   </button>
                 )}
               </div>
+              <div className="password-field">
               <input
                 id="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 name="password"
                 placeholder={isConfirmReset ? "Enter new password" : "Enter your password"}
                 value={form.password}
@@ -294,15 +300,20 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
                 }
                 required
               />
+                <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
             </div>
           )}
 
           {isConfirmReset && (
             <div className="form-group">
               <label htmlFor="confirmPassword">Confirm New Password</label>
+              <div className="password-field">
               <input
                 id="confirmPassword"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 name="confirmPassword"
                 placeholder="Confirm new password"
                 value={form.confirmPassword}
@@ -311,6 +322,10 @@ function AuthPage({ onBack, onLogin, initialResetCode = "", onClearResetCode }) 
                 autoComplete="new-password"
                 required
               />
+                <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
             </div>
           )}
 

@@ -31,7 +31,8 @@ export default function SmartAssistant({ session, onOpenBooking }) {
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const container = messagesEndRef.current?.parentElement;
+      if (container) container.scrollTop = container.scrollHeight;
   }, [messages, busy]);
 
   async function sendMessage(textToSend) {

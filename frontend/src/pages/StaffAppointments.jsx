@@ -7,7 +7,7 @@ export default function StaffAppointments({ session }) {
   const token = session.token;
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila" }).format(new Date()));
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {

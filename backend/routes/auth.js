@@ -1,3 +1,4 @@
+const { getSettings } = require("../services/settings");
 const crypto = require("node:crypto");
 const express = require("express");
 const bcrypt = require("bcryptjs");
@@ -95,6 +96,10 @@ const authLimiter = rateLimit({
 // Register a resident
 router.post("/register", authLimiter, async (req, res) => {
     try {
+        const settings = await getSettings();
+        if (!settings.allow_registration || settings.maintenance_mode) {
+            return res.status(503).json({ message: settings.maintenance_mode ? "Server is down or under construction" : "New resident registration is currently disabled." });
+        }
         const { full_name, email, password } = req.body;
 
         if (

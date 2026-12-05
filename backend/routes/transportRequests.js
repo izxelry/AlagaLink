@@ -1,3 +1,4 @@
+const { getSettings } = require("../services/settings");
 const express = require("express");
 const db = require("../config/db");
 const {
@@ -66,6 +67,9 @@ router.post("/", async (req, res, next) => {
     let connection;
 
     try {
+        if (!(await getSettings()).allow_transport_requests) {
+            return res.status(403).json({ message: "Patient transport requests are currently disabled." });
+        }
         connection = await db.getConnection();
         await connection.beginTransaction();
 

@@ -51,7 +51,7 @@ const stats = [
   { value: "24/7", label: "AI Visit Assistant" }
 ];
 
-function LandingPage({ onOpenAuth }) {
+function LandingPage({ onOpenAuth, settings }) {
   return (
     <div className="landing-shell">
       <header className="navbar">
@@ -59,7 +59,7 @@ function LandingPage({ onOpenAuth }) {
           <span className="brand-mark">
             <HeartPulse size={24} />
           </span>
-          <span>AlagaLink</span>
+          <span>{settings?.site_name || "AlagaLink"}</span>
         </a>
 
         <nav className="nav-links">
@@ -191,9 +191,6 @@ function LandingPage({ onOpenAuth }) {
                     <div className="service-icon">
                       <Icon size={26} />
                     </div>
-                    <span className="service-arrow">
-                      <ArrowUpRight size={16} />
-                    </span>
                   </div>
                   <h3>{service.title}</h3>
                   <p>{service.description}</p>
@@ -223,8 +220,9 @@ function LandingPage({ onOpenAuth }) {
       <footer className="footer">
         <div className="footer-brand">
           <HeartPulse size={24} />
-          <strong>AlagaLink</strong>
+          <strong>{settings?.site_name || "AlagaLink"}</strong>
         </div>
+        {settings && <p>{settings.support_email}<br />{settings.support_phone}</p>}
         <p>Connected Barangay Healthcare &amp; Patient Transport Coordination</p>
       </footer>
     </div>

@@ -10,6 +10,28 @@ const router = express.Router();
 
 router.use(authenticateToken);
 
+// Materialize one requested month so bookings keep using real schedule IDs.
+async function ensureMonth(month) {
+    const [year, number] = month.split("-").map(Number);
+    const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
+    const dates = Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+    const hours = [8, 9, 10, 11, 13, 14, 15, 16];
+    const dateSql = dates.map(() => "SELECT ? AS day").join(" UNION ALL ");
+    const timeSql = hours.map(() => "SELECT ? AS start_time, ? AS end_time").join(" UNION ALL ");
+    await db.execute(`INSERT INTO appointment_schedules
+        (health_service_id, appointment_date, start_time, end_time, max_slots, status)
+        SELECT hs.id, dates.day, times.start_time, times.end_time, 10, 'open'
+        FROM health_services hs
+        JOIN health_centers hc ON hc.id = hs.health_center_id
+        CROSS JOIN (${dateSql}) dates CROSS JOIN (${timeSql}) times
+        WHERE hs.status = 'active' AND hc.status = 'active'
+        AND dates.day >= DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR))
+        AND NOT EXISTS (SELECT 1 FROM appointment_schedules existing
+            WHERE existing.health_service_id = hs.id AND existing.appointment_date = dates.day)
+        ON DUPLICATE KEY UPDATE id = appointment_schedules.id`,
+        [...dates, ...hours.flatMap((hour) => [`${String(hour).padStart(2, "0")}:00`, `${String(hour + 1).padStart(2, "0")}:00`])]);
+}
+
 function validateSchedule(body) {
     const {
         health_service_id,
@@ -80,6 +102,11 @@ router.get(
     authorizeRoles("admin", "staff", "resident"),
     async (req, res) => {
         try {
+            const month = req.query.month || new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date());
+            if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) {
+                return res.status(400).json({ message: "Choose a valid month between 2000 and 2099." });
+            }
+            await ensureMonth(month);
             let sql = `
                 SELECT
                     aps.id,
@@ -133,13 +160,15 @@ router.get(
                 `;
             }
 
+            sql += req.user.role === "resident" ? " AND " : " WHERE ";
+            sql += "aps.appointment_date >= ? AND aps.appointment_date < DATE_ADD(?, INTERVAL 1 MONTH)";
             sql += `
                 ORDER BY
                     aps.appointment_date ASC,
                     aps.start_time ASC
             `;
 
-            const [schedules] = await db.execute(sql);
+            const [schedules] = await db.execute(sql, [`${month}-01`, `${month}-01`]);
 
             res.json(schedules);
 
@@ -201,6 +230,24 @@ router.post(
         }
     }
 );
+
+// Closing a day keeps existing bookings and prevents defaults from reopening it.
+router.post("/day-status", authorizeRoles("admin", "staff"), async (req, res) => {
+    const { appointment_date, health_center_id, status } = req.body || {};
+    if (!/^20\d{2}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(appointment_date || "") ||
+        !Number.isSafeInteger(Number(health_center_id)) || Number(health_center_id) <= 0 ||
+        !["open", "closed"].includes(status)) {
+        return res.status(400).json({ message: "Choose a facility, date, and valid status." });
+    }
+    try {
+        await ensureMonth(appointment_date.slice(0, 7));
+        await db.execute(`UPDATE appointment_schedules aps
+            JOIN health_services hs ON hs.id = aps.health_service_id
+            SET aps.status = ? WHERE hs.health_center_id = ? AND aps.appointment_date = ?`,
+            [status, Number(health_center_id), appointment_date]);
+        res.json({ message: `Day ${status}. Existing bookings are retained.` });
+    } catch (error) { handleDatabaseError(error, res); }
+});
 
 // Update appointment schedule
 router.put(
@@ -266,7 +313,7 @@ router.delete(
     async (req, res) => {
         try {
             const [result] = await db.execute(
-                "DELETE FROM appointment_schedules WHERE id = ?",
+                "UPDATE appointment_schedules SET status = 'closed' WHERE id = ?",
                 [req.params.id]
             );
 
@@ -277,7 +324,7 @@ router.delete(
             }
 
             res.json({
-                message: "Appointment schedule deleted successfully."
+                message: "Appointment schedule closed successfully."
             });
 
         } catch (error) {

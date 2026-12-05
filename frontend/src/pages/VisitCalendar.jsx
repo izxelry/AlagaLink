@@ -23,9 +23,14 @@ const monthHeading = new Intl.DateTimeFormat("en-PH", {
   timeZone: "UTC"
 });
 
-export default function VisitCalendar({ schedules, date, onDateChange }) {
+export default function VisitCalendar({ schedules, date, onDateChange, month: requestedMonth, onMonthChange }) {
   const today = manilaDate.format(new Date());
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [localMonth, setLocalMonth] = useState(today.slice(0, 7));
+  const month = requestedMonth || localMonth;
+  function setMonth(value) {
+    setLocalMonth(value);
+    onMonthChange?.(value);
+  }
 
   const [year, monthNumber] = month.split("-").map(Number);
   const firstDay = new Date(Date.UTC(year, monthNumber - 1, 1));

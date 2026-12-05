@@ -33,6 +33,15 @@ const corsOrigin = process.env.CORS_ORIGIN
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
+app.get("/api/public-settings", async (req, res) => {
+    try {
+        const settings = await require("./services/settings").getSettings();
+        res.set("Cache-Control", "no-store");
+        res.json(settings);
+    } catch {
+        res.status(503).json({ message: "Portal settings are temporarily unavailable." });
+    }
+});
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/health-centers", healthCenterRoutes);

@@ -1,3 +1,4 @@
+const { getSettings } = require("../services/settings");
 const jwt = require("jsonwebtoken");
 const db = require("../config/db");
 
@@ -38,6 +39,14 @@ async function authenticateToken(req, res, next) {
 
         req.user = users[0];
 
+        if (req.user.role === "resident") {
+            const settings = await getSettings();
+            req.settings = settings;
+            const path = req.originalUrl.split("?")[0];
+            if (settings.maintenance_mode && path !== "/api/portal-tools/settings" && !path.startsWith("/api/dashboard/")) {
+                return res.status(503).json({ code: "MAINTENANCE", message: "Server is down or under construction" });
+            }
+        }
         next();
     } catch (error) {
         console.error("Authentication error:", error.message);

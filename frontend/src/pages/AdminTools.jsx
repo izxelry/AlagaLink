@@ -242,6 +242,7 @@ export function SystemSettings({ session }) {
     try {
       const data = await visitApi(token, "portal-tools/settings");
       setForm({ ...defaultSettings, ...data });
+      setTheme(applyTheme(data.default_theme));
       setMessage("Reloaded saved settings from database.");
     } catch (err) {
       setError(err.message);

@@ -23,6 +23,7 @@ function serviceKey(service) {
 
 export default function HealthVisitFinder({ session }) {
   const token = session.token;
+  const [month, setMonth] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date()));
 
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -45,7 +46,7 @@ export default function HealthVisitFinder({ session }) {
 
     Promise.all([
       visitApi(token, "health-services", options),
-      visitApi(token, "appointment-schedules", options),
+      visitApi(token, `appointment-schedules?month=${month}`, options),
       visitApi(token, "dependents", options)
     ])
       .then(([services, schedules, dependents]) => {
@@ -69,7 +70,7 @@ export default function HealthVisitFinder({ session }) {
       .catch(() => {});
 
     return () => controller.abort();
-  }, [token]);
+  }, [token, month]);
 
   async function bookAppointment(schedule) {
     if (saving) return;
@@ -114,7 +115,7 @@ export default function HealthVisitFinder({ session }) {
     }
 
     try {
-      const schedules = await visitApi(token, "appointment-schedules", {
+      const schedules = await visitApi(token, `appointment-schedules?month=${month}`, {
         cache: "no-store"
       });
 
@@ -292,7 +293,7 @@ export default function HealthVisitFinder({ session }) {
       </div>
 
       {hasSelection ? (
-        <VisitCalendar
+        <VisitCalendar month={month} onMonthChange={setMonth}
           key={JSON.stringify([selectedCenter, selectedService])}
           schedules={calendarSchedules}
           date={date}

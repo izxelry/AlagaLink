@@ -1,3 +1,4 @@
+const { getSettings } = require("../services/settings");
 const express = require("express");
 const db = require("../config/db");
 const {
@@ -76,6 +77,7 @@ router.get("/", async (req, res, next) => {
 
 router.post("/", async (req, res, next) => {
     try {
+        const settings = await getSettings();
         const fields = dependentFields(req.body);
         const residentId = req.user.role === "resident"
             ? req.user.id
@@ -89,11 +91,11 @@ router.post("/", async (req, res, next) => {
 
         const [result] = await db.execute(
             `INSERT INTO dependents
-                (resident_id, full_name, relationship, yellow_card_reference)
-             SELECT id, ?, ?, ?
+                (resident_id, full_name, relationship, yellow_card_reference, status)
+             SELECT id, ?, ?, ?, ?
              FROM users
              WHERE id = ? AND role = 'resident'`,
-            [...fields, residentId]
+            [...fields, settings.require_dependent_approval ? "pending" : "approved", residentId]
         );
 
         if (result.affectedRows === 0) {
@@ -103,7 +105,7 @@ router.post("/", async (req, res, next) => {
         }
 
         res.status(201).json({
-            message: "Dependent added and submitted for review."
+            message: settings.require_dependent_approval ? "Dependent added and submitted for review." : "Dependent added and approved."
         });
     } catch (error) {
         next(error);
@@ -114,6 +116,7 @@ router.put("/:id", async (req, res, next) => {
     try {
         const id = positiveInt(req.params.id);
         const revision = positiveInt(req.body?.revision);
+        const settings = await getSettings();
         const fields = dependentFields(req.body);
 
         if (!id || !revision || !fields) {
@@ -126,15 +129,15 @@ router.put("/:id", async (req, res, next) => {
         const [result] = await db.execute(
             `UPDATE dependents
              SET full_name = ?, relationship = ?, yellow_card_reference = ?,
-                 status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+                 status = ?, reviewed_by = NULL, reviewed_at = NULL,
                  revision = revision + 1
              WHERE id = ? AND revision = ?${scope.sql}`,
-            [...fields, id, revision, ...scope.params]
+            [...fields, settings.require_dependent_approval ? "pending" : "approved", id, revision, ...scope.params]
         );
 
         if (result.affectedRows === 0) return recordConflict(res);
 
-        res.json({ message: "Dependent updated and sent for review." });
+        res.json({ message: settings.require_dependent_approval ? "Dependent updated and sent for review." : "Dependent updated and approved." });
     } catch (error) {
         next(error);
     }

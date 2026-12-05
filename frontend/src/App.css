@@ -334,20 +334,13 @@
 
 .ecg-line path {
   stroke-dasharray: 320;
-  stroke-dashoffset: 320;
-  animation: drawEcg 2.8s ease-in-out infinite;
+  stroke-dashoffset: 0;
+  animation: ecgPulse 2.8s ease-in-out infinite;
 }
 
-@keyframes drawEcg {
-  0% {
-    stroke-dashoffset: 320;
-  }
-  55% {
-    stroke-dashoffset: 0;
-  }
-  100% {
-    stroke-dashoffset: -320;
-  }
+@keyframes ecgPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 .orb-caption {

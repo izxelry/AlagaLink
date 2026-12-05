@@ -68,6 +68,7 @@ function formatTime(time) {
 }
 
 function AppointmentSchedules({ session }) {
+  const [month, setMonth] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date()));
   const [schedules, setSchedules] = useState([]);
   const [services, setServices] = useState([]);
   const [form, setForm] = useState(initialForm);
@@ -98,7 +99,7 @@ function AppointmentSchedules({ session }) {
     async function loadData() {
       try {
         const [scheduleData, serviceData] = await Promise.all([
-          apiRequest("appointment-schedules", session.token),
+          apiRequest(`appointment-schedules?month=${month}`, session.token),
           apiRequest("health-services", session.token)
         ]);
 
@@ -123,11 +124,11 @@ function AppointmentSchedules({ session }) {
     return () => {
       cancelled = true;
     };
-  }, [session.token]);
+  }, [session.token, month]);
 
   async function refreshSchedules() {
     const data = await apiRequest(
-      "appointment-schedules",
+      `appointment-schedules?month=${month}`,
       session.token
     );
 
@@ -243,8 +244,22 @@ function AppointmentSchedules({ session }) {
     }
   }
 
+  async function changeDayStatus(status) {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await apiRequest("appointment-schedules/day-status", session.token, {
+        method: "POST",
+        body: JSON.stringify({ appointment_date: dateFilter, health_center_id: Number(centerFilter), status })
+      });
+      setMessage(result.message);
+      await refreshSchedules();
+    } catch (error) { setError(error.message); }
+    finally { setSaving(false); }
+  }
+
   async function handleDelete(schedule) {
-    if (!window.confirm("Delete this appointment schedule?")) {
+    if (!window.confirm("Close this session to new bookings? Existing appointments will be retained.")) {
       return;
     }
 
@@ -304,6 +319,13 @@ function AppointmentSchedules({ session }) {
 
   return (
     <section className="appointment-schedules-module">
+      {canManage && <div className="visit-controls">
+        <button type="button" disabled={saving || !dateFilter || !centerFilter} onClick={() => changeDayStatus("closed")}>Close selected facility day</button>
+        <button type="button" disabled={saving || !dateFilter || !centerFilter} onClick={() => changeDayStatus("open")}>Reopen selected facility day</button>
+      </div>}
+      <label htmlFor="schedule-month">Schedule month</label>
+      <input id="schedule-month" type="month" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setDateFilter(""); setPage(1); } }} />
+      <p>Daily defaults are 10 slots per hour, 8 AM?5 PM with a noon break. Edit a session to change capacity or close it.</p>
 
       <div className="centers-toolbar">
 
@@ -655,7 +677,7 @@ function AppointmentSchedules({ session }) {
                     disabled={saving}
                   >
                     <Trash2 size={16} />
-                    Delete
+                    Close
                   </button>
 
                 </div>
