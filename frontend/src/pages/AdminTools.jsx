@@ -11,6 +11,7 @@ import {
   Trash2
 } from "lucide-react";
 import { visitApi } from "../api/visitApi";
+import { applyTheme, getThemePreference, saveThemePreference } from "../theme";
 import "./HealthCenters.css";
 import "./VisitTools.css";
 import "./AdminTools.css";
@@ -150,19 +151,10 @@ const defaultSettings = {
   updated_at: null
 };
 
-function applyTheme(nextTheme) {
-  const mode = nextTheme === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", mode);
-  localStorage.setItem("alagalink-theme", mode);
-  return mode;
-}
-
-export function SystemSettings({ session }) {
+export function SystemSettings({ session, defaultTheme }) {
   const token = session.token;
   const [form, setForm] = useState(defaultSettings);
-  const [theme, setTheme] = useState(() =>
-    document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
-  );
+  const [theme, setTheme] = useState(getThemePreference);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -186,11 +178,14 @@ export function SystemSettings({ session }) {
   }, [token]);
 
   function handleThemeSelect(mode) {
-    const applied = applyTheme(mode);
-    setTheme(applied);
-    setForm((current) => ({ ...current, default_theme: applied }));
-    setMessage(`Switched display to ${applied === "dark" ? "Dark" : "Light"} Mode.`);
+    setTheme(mode);
     setError("");
+    try {
+      saveThemePreference(mode, defaultTheme);
+      setMessage(mode === "default" ? "This browser now uses the portal default." : "Appearance saved for this browser.");
+    } catch {
+      setMessage("Appearance applied for this session. Browser storage is unavailable.");
+    }
   }
 
   function updateField(field, value) {
@@ -224,6 +219,7 @@ export function SystemSettings({ session }) {
       });
 
       setForm({ ...defaultSettings, ...data });
+      applyTheme(data.default_theme);
       setMessage(data.message);
     } catch (err) {
       setError(err.message);
@@ -239,7 +235,7 @@ export function SystemSettings({ session }) {
     try {
       const data = await visitApi(token, "portal-tools/settings");
       setForm({ ...defaultSettings, ...data });
-      setTheme(applyTheme(data.default_theme));
+      applyTheme(data.default_theme);
       setMessage("Reloaded saved settings from database.");
     } catch (err) {
       setError(err.message);
@@ -258,7 +254,7 @@ export function SystemSettings({ session }) {
         method: "POST"
       });
       setForm({ ...defaultSettings, ...data });
-      setTheme(applyTheme(data.default_theme));
+      applyTheme(data.default_theme);
       setMessage(data.message);
     } catch (err) {
       setError(err.message);
@@ -312,7 +308,7 @@ export function SystemSettings({ session }) {
               Appearance & Theme
             </h3>
             <p className="settings-card-subtitle">
-              Switch between Light Mode and Dark Mode immediately, and set the portal default.
+              Choose an appearance for this browser and set the default for all accounts and visitors.
             </p>
           </div>
         </div>
@@ -321,6 +317,7 @@ export function SystemSettings({ session }) {
           <button
             type="button"
             className={`theme-option ${theme === "light" ? "active" : ""}`}
+            aria-pressed={theme === "light"}
             onClick={() => handleThemeSelect("light")}
             disabled={busy}
           >
@@ -334,6 +331,7 @@ export function SystemSettings({ session }) {
           <button
             type="button"
             className={`theme-option ${theme === "dark" ? "active" : ""}`}
+            aria-pressed={theme === "dark"}
             onClick={() => handleThemeSelect("dark")}
             disabled={busy}
           >
@@ -343,6 +341,33 @@ export function SystemSettings({ session }) {
               <span>Low-glare interface for night shifts</span>
             </div>
           </button>
+
+          <button
+            type="button"
+            className={`theme-option ${theme === "default" ? "active" : ""}`}
+            aria-pressed={theme === "default"}
+            onClick={() => handleThemeSelect("default")}
+            disabled={busy}
+          >
+            <div>
+              <strong>Use Portal Default</strong>
+              <span>Follow the saved portal theme</span>
+            </div>
+          </button>
+        </div>
+
+        <div className="center-form-grid portal-theme-setting">
+          <label>
+            Portal Default Theme
+            <select
+              value={form.default_theme}
+              disabled={!loaded || busy}
+              onChange={(event) => updateField("default_theme", event.target.value)}
+            >
+              <option value="light">Light mode</option>
+              <option value="dark">Dark mode</option>
+            </select>
+          </label>
         </div>
       </section>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../api/config";
+import { getThemePreference, saveThemePreference } from "../theme";
 import {
   HeartPulse,
   LayoutDashboard,
@@ -182,7 +183,14 @@ function Dashboard({ session, settings, onLogout, onProfileUpdate, onSignInAgain
         return <UserManagement session={session} />;
 
       case "System Settings":
-        return role !== "admin" ? <AccountSettings session={session} onLogout={onLogout} onProfileUpdate={(user) => { setProfile(user); onProfileUpdate(user); }} /> : <SystemSettings session={session} />;
+        return role !== "admin" ? (
+          <AccountSettings
+            session={session}
+            defaultTheme={portalSettings?.default_theme}
+            onLogout={onLogout}
+            onProfileUpdate={(user) => { setProfile(user); onProfileUpdate(user); }}
+          />
+        ) : <SystemSettings session={session} defaultTheme={portalSettings?.default_theme} />;
 
       case "Ask AlagaLink":
         return (
@@ -330,14 +338,14 @@ function Dashboard({ session, settings, onLogout, onProfileUpdate, onSignInAgain
 }
 
 export default Dashboard;
-function AccountSettings({ session, onLogout, onProfileUpdate }) {
+function AccountSettings({ session, defaultTheme, onLogout, onProfileUpdate }) {
   const key = `alagalink-preferences-${session.user.id}`;
   const [name, setName] = useState(session.user.full_name);
   const [email, setEmail] = useState(session.user.email);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "light");
+  const [theme, setTheme] = useState(getThemePreference);
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.largeText === "true");
   const [reducedMotion, setReducedMotion] = useState(() => document.documentElement.dataset.reducedMotion === "true");
   const [message, setMessage] = useState("");
@@ -359,11 +367,10 @@ function AccountSettings({ session, onLogout, onProfileUpdate }) {
       setPassword("");
     } catch (error) { setError(error.message); setBusy(false); return; }
     setBusy(false);
-    document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.largeText = String(largeText);
     document.documentElement.dataset.reducedMotion = String(reducedMotion);
     try {
-      localStorage.setItem("alagalink-theme", theme);
+      saveThemePreference(theme, defaultTheme);
       localStorage.setItem(key, JSON.stringify({ largeText, reducedMotion }));
       setMessage("Preferences saved for this browser.");
     } catch { setMessage("Preferences applied. Browser storage is unavailable."); }
@@ -375,7 +382,12 @@ function AccountSettings({ session, onLogout, onProfileUpdate }) {
       {email.trim().toLowerCase() !== session.user.email.toLowerCase() && <label>Current password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /><small>Confirm your password to change your sign-in email.</small></label>}
     </div></section>
     <section className="settings-card"><h3>Appearance and accessibility</h3><div className="account-preferences">
-      <label htmlFor="account-theme">Appearance</label><select id="account-theme" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
+      <label htmlFor="account-theme">Appearance</label>
+      <select id="account-theme" value={theme} onChange={(event) => setTheme(event.target.value)}>
+        <option value="default">Use portal default</option>
+        <option value="light">Light mode</option>
+        <option value="dark">Dark mode</option>
+      </select>
       <label><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} /> Larger text</label>
       <label><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> Reduce animations</label>
     </div></section>

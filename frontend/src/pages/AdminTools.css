@@ -42,6 +42,10 @@
   gap: 12px;
 }
 
+.portal-theme-setting {
+  margin-block-start: 12px;
+}
+
 .theme-option {
   display: flex;
   align-items: center;

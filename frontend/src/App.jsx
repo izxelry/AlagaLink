@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./api/config";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { applyTheme } from "./theme";
 
 import LandingPage from "./LandingPage";
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -44,7 +45,7 @@ function AppContent() {
         if (!controller.signal.aborted) {
           setSettings(data);
           document.title = `${data.site_name} | Connected Healthcare`;
-          if (!localStorage.getItem("alagalink-theme")) document.documentElement.dataset.theme = data.default_theme;
+          applyTheme(data.default_theme);
         }
       } catch { /* Keep the last known settings during a temporary failure. */ }
       finally { loading = false; }
