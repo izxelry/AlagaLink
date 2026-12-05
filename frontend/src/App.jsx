@@ -26,11 +26,14 @@ function AppContent() {
   const [settings, setSettings] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    async function refresh() {
+    async function refresh(initial = false) {
       try {
-        const response = await fetch(`${API_BASE_URL}/public-settings`, { cache: "no-store", signal: controller.signal });
-        if (!response.ok) return;
-        const data = await response.json();
+        let data = initial ? await window.alagalinkInitialSettings : null;
+        if (!data) {
+          const response = await fetch(`${API_BASE_URL}/public-settings`, { cache: "no-store", signal: controller.signal });
+          if (!response.ok) return;
+          data = await response.json();
+        }
         if (!controller.signal.aborted) {
           setSettings(data);
           document.title = `${data.site_name} | Connected Healthcare`;
@@ -38,7 +41,7 @@ function AppContent() {
         }
       } catch { /* Keep the portal usable while status is unavailable. */ }
     }
-    refresh();
+    refresh(true);
     const timer = setInterval(refresh, 5000);
     return () => { controller.abort(); clearInterval(timer); };
   }, []);

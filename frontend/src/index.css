@@ -5,8 +5,8 @@
 }
 
 :root {
-  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   --bg-canvas: linear-gradient(135deg, #eef6fc 0%, #dbeafe 48%, #e0f2fe 100%);
   --surface-glass: rgba(255, 255, 255, 0.84);
