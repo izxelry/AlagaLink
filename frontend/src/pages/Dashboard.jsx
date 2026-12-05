@@ -74,16 +74,17 @@ const dashboardConfig = {
   }
 };
 
-function Dashboard({ session, onLogout, onProfileUpdate }) {
+function Dashboard({ session, settings, onLogout, onProfileUpdate, onSignInAgain }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [profile, setProfile] = useState(null);
-  const [portalSettings, setPortalSettings] = useState(null);
-  const [settingsError, setSettingsError] = useState("");
-  const [error, setError] = useState("");
+  const [initialSettings, setInitialSettings] = useState(null);
+  const [error, setError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const { token, user } = session;
   const role = user.role;
   const config = dashboardConfig[role];
+  const portalSettings = settings ?? initialSettings;
 
   useEffect(() => {
     try {
@@ -94,29 +95,7 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
   }, [session.user.id]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    async function refreshSettings() {
-      try {
-        const response = await fetch(`${API_BASE_URL}/portal-tools/settings`, {
-          headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal
-        });
-        if (!response.ok) throw new Error("Could not load portal settings. Please try again.");
-        const settings = await response.json();
-        if (!controller.signal.aborted) {
-          setPortalSettings(settings);
-          setSettingsError("");
-          document.title = `${settings.site_name} | Connected Healthcare`;
-          if (!localStorage.getItem("alagalink-theme")) document.documentElement.dataset.theme = settings.default_theme;
-        }
-      } catch (error) { if (!controller.signal.aborted) setSettingsError(error.message); }
-    }
-    refreshSettings();
-    const timer = window.setInterval(refreshSettings, 5000);
-    window.addEventListener("focus", refreshSettings);
-    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refreshSettings); };
-  }, [token]);
-
-  useEffect(() => {
+    if (!config) return;
     const controller = new AbortController();
 
     async function loadDashboard() {
@@ -125,21 +104,33 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
           headers: {
             Authorization: `Bearer ${token}`
           },
-          signal: controller.signal
+          cache: "no-store",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
         });
+
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) {
+          setError({ message: "Please sign in again to access your dashboard.", signInAgain: true });
+          return;
+        }
 
         const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.message || "Could not load your dashboard.");
+        if (!response.ok || !data?.user) {
+          throw new Error("Dashboard unavailable");
         }
 
         if (!controller.signal.aborted) {
           setProfile(data.user);
+          setInitialSettings(data.settings ?? null);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          setError(err.message);
+          setError({
+            message: err.name === "TimeoutError"
+              ? "The dashboard took too long to respond."
+              : "The dashboard is temporarily unavailable."
+          });
         }
       }
     }
@@ -147,7 +138,7 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
     loadDashboard();
 
     return () => controller.abort();
-  }, [token, role]);
+  }, [config, token, role, loadAttempt]);
 
   function renderModule() {
     switch (activePage) {
@@ -210,10 +201,9 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
     }
   }
 
-  if (role === "resident" && (!portalSettings || portalSettings.maintenance_mode)) {
+  if (role === "resident" && portalSettings?.maintenance_mode && !error) {
     return <main className="dashboard-loading">
-      <h1>{portalSettings?.maintenance_mode ? "Server is down or under construction" : "Loading portal status?"}</h1>
-      {settingsError && <p role="alert">{settingsError}</p>}
+      <h1>The portal is undergoing maintenance</h1>
       {portalSettings?.support_email && <p>Support email: {portalSettings.support_email}</p>}
       {portalSettings?.support_phone && <p>Support hotline: {portalSettings.support_phone}</p>}
       <button type="button" onClick={onLogout}>Logout</button>
@@ -224,10 +214,17 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
     return (
       <main className="dashboard-loading">
         <h2>Unable to access dashboard</h2>
-        <p>{error || "Unknown account role."}</p>
-        <button type="button" onClick={onLogout}>
-          Return to Home
-        </button>
+        <p role="alert">{error?.message || "Unknown account role."}</p>
+        {error?.signInAgain && (
+          <button type="button" onClick={onSignInAgain}>Sign In Again</button>
+        )}
+        {error && !error.signInAgain && (
+          <button type="button" onClick={() => {
+            setError(null);
+            setLoadAttempt((attempt) => attempt + 1);
+          }}>Try Again</button>
+        )}
+        <button type="button" onClick={onLogout}>Return to Home</button>
       </main>
     );
   }

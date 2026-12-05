@@ -26,11 +26,18 @@ function AppContent() {
   const [settings, setSettings] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
+    let loading = false;
     async function refresh(initial = false) {
+      if (loading) return;
+      loading = true;
       try {
         let data = initial ? await window.alagalinkInitialSettings : null;
+        if (controller.signal.aborted) return;
         if (!data) {
-          const response = await fetch(`${API_BASE_URL}/public-settings`, { cache: "no-store", signal: controller.signal });
+          const response = await fetch(`${API_BASE_URL}/public-settings`, {
+            cache: "no-store",
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+          });
           if (!response.ok) return;
           data = await response.json();
         }
@@ -39,7 +46,8 @@ function AppContent() {
           document.title = `${data.site_name} | Connected Healthcare`;
           if (!localStorage.getItem("alagalink-theme")) document.documentElement.dataset.theme = data.default_theme;
         }
-      } catch { /* Keep the portal usable while status is unavailable. */ }
+      } catch { /* Keep the last known settings during a temporary failure. */ }
+      finally { loading = false; }
     }
     refresh(true);
     const timer = setInterval(refresh, 5000);
@@ -77,8 +85,13 @@ function AppContent() {
     return (
       <Dashboard
         session={session}
+        settings={settings}
         onProfileUpdate={(user) => handleLogin({ ...session, user })}
         onLogout={handleLogout}
+        onSignInAgain={() => {
+          handleLogout();
+          setShowAuth(true);
+        }}
       />
     );
   }

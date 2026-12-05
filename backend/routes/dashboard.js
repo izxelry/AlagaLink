@@ -20,9 +20,10 @@ router.get(
     authenticateToken,
     authorizeRoles("resident"),
     (req, res) => {
-        res.json({
+        res.set("Cache-Control", "private, no-store").json({
             message: "Welcome to the Resident Dashboard",
-            user: req.user
+            user: req.user,
+            settings: req.settings
         });
     }
 );

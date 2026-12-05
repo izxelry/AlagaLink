@@ -9,7 +9,7 @@ function optimizeInitialLoad(apiBase) {
       const endpoint = JSON.stringify(`${apiBase}/public-settings`).replace(/</g, "\\u003c");
       return [{
         tag: "script",
-        children: `window.alagalinkInitialSettings = fetch(${endpoint}, { cache: "no-store" }).then(response => response.ok ? response.json() : null).catch(() => null);`,
+        children: `window.alagalinkInitialSettings = fetch(${endpoint}, { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(response => response.ok ? response.json() : null).catch(() => null);`,
         injectTo: "head-prepend"
       }];
     },
