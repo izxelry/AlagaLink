@@ -481,13 +481,13 @@
 
 .service-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
   counter-reset: service-counter;
 }
 
 .service-card {
-  grid-column: span 2;
+  grid-column: span 1;
   position: relative;
   padding: 30px;
   border: 1px solid rgba(191, 219, 254, 0.85);
@@ -501,19 +501,10 @@
 
 .service-card:nth-child(1),
 .service-card:nth-child(2) {
-  grid-column: span 3;
+  grid-column: span 1;
 }
 
-.service-card::after {
-  content: "0" counter(service-counter);
-  position: absolute;
-  bottom: 22px;
-  right: 26px;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 800;
-  color: rgba(13, 59, 102, 0.28);
-}
+
 
 .service-card:hover {
   transform: translateY(-7px);

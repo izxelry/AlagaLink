@@ -93,6 +93,29 @@ const authLimiter = rateLimit({
     }
 });
 
+router.patch("/profile", require("../middleware/authMiddleware").authenticateToken, authLimiter, async (req, res) => {
+    const name = typeof req.body?.full_name === "string" ? req.body.full_name.trim() : "";
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = req.body?.current_password;
+    if (!name || name.length > 150 || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Enter a valid name and email address." });
+    }
+    try {
+        const [[user]] = await db.execute("SELECT password, email FROM users WHERE id = ?", [req.user.id]);
+        if (!user) return res.status(404).json({ message: "Account not found." });
+        const emailChanged = email !== user.email.toLowerCase();
+        if (emailChanged && (typeof password !== "string" || !(await bcrypt.compare(password, user.password)))) {
+            return res.status(403).json({ message: "Enter your current password to change your email." });
+        }
+        await db.execute("UPDATE users SET full_name = ?, email = ? WHERE id = ?", [name, email, req.user.id]);
+        if (emailChanged) await ensureFirebaseUser(email, password);
+        res.json({ message: "Account updated.", user: { ...req.user, full_name: name, email } });
+    } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "That email is already used by another account." });
+        res.status(500).json({ message: "Could not update your account. Please try again." });
+    }
+});
+
 // Register a resident
 router.post("/register", authLimiter, async (req, res) => {
     try {

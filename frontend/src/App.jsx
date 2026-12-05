@@ -74,6 +74,7 @@ function AppContent() {
     return (
       <Dashboard
         session={session}
+        onProfileUpdate={(user) => handleLogin({ ...session, user })}
         onLogout={handleLogout}
       />
     );

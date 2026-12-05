@@ -74,7 +74,7 @@ const dashboardConfig = {
   }
 };
 
-function Dashboard({ session, onLogout }) {
+function Dashboard({ session, onLogout, onProfileUpdate }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [profile, setProfile] = useState(null);
   const [portalSettings, setPortalSettings] = useState(null);
@@ -186,7 +186,7 @@ function Dashboard({ session, onLogout }) {
         return <UserManagement session={session} />;
 
       case "System Settings":
-        return role !== "admin" ? <AccountSettings session={session} onLogout={onLogout} /> : <SystemSettings session={session} />;
+        return role !== "admin" ? <AccountSettings session={session} onLogout={onLogout} onProfileUpdate={(user) => { setProfile(user); onProfileUpdate(user); }} /> : <SystemSettings session={session} />;
 
       case "Ask AlagaLink":
         return (
@@ -328,14 +328,35 @@ function Dashboard({ session, onLogout }) {
 }
 
 export default Dashboard;
-function AccountSettings({ session, onLogout }) {
+function AccountSettings({ session, onLogout, onProfileUpdate }) {
   const key = `alagalink-preferences-${session.user.id}`;
+  const [name, setName] = useState(session.user.full_name);
+  const [email, setEmail] = useState(session.user.email);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "light");
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.largeText === "true");
   const [reducedMotion, setReducedMotion] = useState(() => document.documentElement.dataset.reducedMotion === "true");
   const [message, setMessage] = useState("");
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ full_name: name, email, current_password: password })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not save account.");
+      onProfileUpdate(data.user);
+      setName(data.user.full_name);
+      setEmail(data.user.email);
+      setPassword("");
+    } catch (error) { setError(error.message); setBusy(false); return; }
+    setBusy(false);
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.largeText = String(largeText);
     document.documentElement.dataset.reducedMotion = String(reducedMotion);
@@ -345,14 +366,18 @@ function AccountSettings({ session, onLogout }) {
       setMessage("Preferences saved for this browser.");
     } catch { setMessage("Preferences applied. Browser storage is unavailable."); }
   }
-  return <form className="settings-shell" onSubmit={save}>
-    <section className="settings-card"><h3>Account information</h3><p>{session.user.full_name}</p><p>{session.user.email}</p><p>{session.user.role === "staff" ? "Health center staff" : "Resident"}</p></section>
+  return <form className="settings-shell account-settings" onSubmit={save}>
+    <section className="settings-card"><div className="account-section-heading"><h3>Account information</h3><span>{session.user.role === "staff" ? "Health center staff" : "Resident"}</span></div><div className="account-fields">
+      <label>Full name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={150} autoComplete="name" /></label>
+      <label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={255} autoComplete="email" /></label>
+      {email.trim().toLowerCase() !== session.user.email.toLowerCase() && <label>Current password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" /><small>Confirm your password to change your sign-in email.</small></label>}
+    </div></section>
     <section className="settings-card"><h3>Appearance and accessibility</h3><div className="account-preferences">
       <label htmlFor="account-theme">Appearance</label><select id="account-theme" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
       <label><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} /> Larger text</label>
       <label><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> Reduce animations</label>
     </div></section>
-    <section className="settings-card"><h3>{session.user.role === "staff" ? "Staff access" : "Resident access"}</h3><p>{session.user.role === "staff" ? "Manage daily schedules, patient appointments, dependent verification, and queues using the sidebar." : "Manage your appointments, dependents, and medicine refills using the sidebar."}</p><button type="button" className="settings-secondary-btn" onClick={onLogout}>Sign out of this account</button></section>
-    {message && <p role="status">{message}</p>}<button type="submit" className="add-center-button">Save preferences</button>
+    <section className="settings-card account-security"><h3>Session</h3><button type="button" className="settings-secondary-btn" onClick={onLogout}>Sign out of this account</button></section>
+    <div className="account-save-bar">{error && <p role="alert" className="center-error">{error}</p>}{message && <p role="status">{message}</p>}<button type="submit" className="add-center-button" disabled={busy}>{busy ? "Saving..." : "Save changes"}</button></div>
   </form>;
 }
