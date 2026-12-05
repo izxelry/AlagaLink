@@ -15,6 +15,7 @@ function displayStatus(appointment) {
 export default function MyAppointments({ session }) {
   const token = session.token;
   const [appointments, setAppointments] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -32,9 +33,12 @@ export default function MyAppointments({ session }) {
           signal: controller.signal,
           cache: "no-store"
         });
-        if (!controller.signal.aborted) setAppointments(rows);
+        if (!controller.signal.aborted) {
+          setAppointments(rows);
+          setLoadError("");
+        }
       } catch (error) {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!controller.signal.aborted) setLoadError(error.message);
       } finally {
         loading = false;
       }
@@ -42,10 +46,12 @@ export default function MyAppointments({ session }) {
 
     refresh();
     const interval = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
 
     return () => {
       controller.abort();
       window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
     };
   }, [token]);
 
@@ -76,8 +82,8 @@ export default function MyAppointments({ session }) {
   return (
     <section aria-label="My appointments">
       {notice && <p className="center-success" role="status">{notice}</p>}
-      {error && <p className="center-error" role="alert">{error}</p>}
-      {!appointments && !error && <p className="centers-empty">Loading appointments…</p>}
+      {(error || loadError) && <p className="center-error" role="alert">{error || loadError}</p>}
+      {!appointments && !loadError && <p className="centers-empty">Loading appointments…</p>}
       {appointments?.length === 0 && (
         <p className="centers-empty">No appointments yet. Book one under Find a Health Visit.</p>
       )}

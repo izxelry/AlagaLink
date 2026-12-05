@@ -1,4 +1,3 @@
-const { getSettings } = require("../services/settings");
 const express = require("express");
 const db = require("../config/db");
 const {
@@ -93,7 +92,7 @@ router.get("/", async (req, res, next) => {
             [req.user.id]
         );
 
-        res.json(appointments);
+        res.set("Cache-Control", "private, no-store").json(appointments);
     } catch (error) {
         next(error);
     }
@@ -110,11 +109,20 @@ router.post("/", async (req, res, next) => {
     let connection;
 
     try {
-        const settings = await getSettings();
+        const settings = req.settings;
         connection = await db.getConnection();
+        // Read current counts after acquiring the user and schedule locks.
+        await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
         await connection.beginTransaction();
 
         await connection.execute("SELECT id FROM users WHERE id = ? FOR UPDATE", [req.user.id]);
+        const schedule = await lockSchedule(connection, scheduleId);
+
+        if (!isBookable(schedule)) {
+            await connection.rollback();
+            return res.status(409).json({ message: "This schedule is no longer open." });
+        }
+
         const [[usageTotal]] = await connection.execute(`SELECT COUNT(*) AS total FROM appointments a
             JOIN appointment_schedules aps ON aps.id = a.schedule_id
             WHERE a.resident_id = ? AND a.status = 'confirmed'
@@ -123,13 +131,6 @@ router.post("/", async (req, res, next) => {
             await connection.rollback();
             return res.status(409).json({ message: `You may have up to ${settings.max_active_bookings_per_resident} active bookings.` });
         }
-        const schedule = await lockSchedule(connection, scheduleId);
-
-        if (!isBookable(schedule)) {
-            await connection.rollback();
-            return res.status(409).json({ message: "This schedule is no longer open." });
-        }
-
         if (!(await hasApprovedDependent(connection, dependentId, req.user.id))) {
             await connection.rollback();
             return res.status(403).json({
@@ -149,8 +150,8 @@ router.post("/", async (req, res, next) => {
         }
 
         const [result] = await connection.execute(
-            `INSERT INTO appointments (schedule_id, resident_id, dependent_id)
-             VALUES (?, ?, ?)`,
+            `INSERT INTO appointments (schedule_id, resident_id, dependent_id, status)
+             VALUES (?, ?, ?, 'confirmed')`,
             [scheduleId, req.user.id, dependentId]
         );
 
@@ -158,6 +159,7 @@ router.post("/", async (req, res, next) => {
 
         res.status(201).json({
             id: result.insertId,
+            remaining_slots: schedule.max_slots - usage.booked - 1,
             message: "Appointment confirmed."
         });
     } catch (error) {

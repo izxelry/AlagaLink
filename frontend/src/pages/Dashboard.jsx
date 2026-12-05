@@ -160,7 +160,12 @@ function Dashboard({ session, onLogout, onProfileUpdate }) {
         return <HealthServices session={session} />;
 
       case "Find a Health Visit":
-        return <HealthVisitFinder session={session} />;
+        return (
+          <HealthVisitFinder
+            session={session}
+            onOpenAppointments={() => setActivePage("My Appointments")}
+          />
+        );
 
       case "My Appointments":
         return <MyAppointments session={session} />;

@@ -170,7 +170,7 @@ router.get(
 
             const [schedules] = await db.execute(sql, [`${month}-01`, `${month}-01`]);
 
-            res.json(schedules);
+            res.set("Cache-Control", "private, no-store").json(schedules);
 
         } catch (error) {
             handleDatabaseError(error, res);

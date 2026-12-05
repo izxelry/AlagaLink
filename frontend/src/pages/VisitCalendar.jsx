@@ -23,7 +23,7 @@ const monthHeading = new Intl.DateTimeFormat("en-PH", {
   timeZone: "UTC"
 });
 
-export default function VisitCalendar({ schedules, date, onDateChange, month: requestedMonth, onMonthChange }) {
+export default function VisitCalendar({ schedules, date, onDateChange, month: requestedMonth, onMonthChange, changingMonthDisabled }) {
   const today = manilaDate.format(new Date());
   const [localMonth, setLocalMonth] = useState(today.slice(0, 7));
   const month = requestedMonth || localMonth;
@@ -60,11 +60,11 @@ export default function VisitCalendar({ schedules, date, onDateChange, month: re
       <header className="visit-toolbar">
         <h3>{monthHeading.format(firstDay)}</h3>
         <div className="visit-controls">
-          <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>
+          <button type="button" aria-label="Previous month" disabled={changingMonthDisabled} onClick={() => moveMonth(-1)}>
             ‹
           </button>
-          <button type="button" onClick={goToToday}>Today</button>
-          <button type="button" aria-label="Next month" onClick={() => moveMonth(1)}>
+          <button type="button" disabled={changingMonthDisabled} onClick={goToToday}>Today</button>
+          <button type="button" aria-label="Next month" disabled={changingMonthDisabled} onClick={() => moveMonth(1)}>
             ›
           </button>
         </div>

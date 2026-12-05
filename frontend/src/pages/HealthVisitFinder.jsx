@@ -21,7 +21,7 @@ function serviceKey(service) {
   return JSON.stringify([service.category, name]);
 }
 
-export default function HealthVisitFinder({ session }) {
+export default function HealthVisitFinder({ session, onOpenAppointments }) {
   const token = session.token;
   const [month, setMonth] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date()));
 
@@ -51,7 +51,8 @@ export default function HealthVisitFinder({ session }) {
     ])
       .then(([services, schedules, dependents]) => {
         if (!controller.signal.aborted) {
-          setData({ services, schedules, dependents });
+          setData({ month, services, schedules, dependents });
+          setLoadError("");
         }
       })
       .catch((error) => {
@@ -106,10 +107,13 @@ export default function HealthVisitFinder({ session }) {
         })
       });
 
-      setNotice(
-        `Appointment #${result.id} confirmed for ${patientName}. ` +
-        "You can view it in My Appointments."
-      );
+      setData((current) => ({
+        ...current,
+        schedules: current.schedules.map((item) =>
+          item.id === schedule.id ? { ...item, remaining_slots: result.remaining_slots } : item
+        )
+      }));
+      setNotice(`Appointment #${result.id} confirmed for ${patientName}.`);
     } catch (error) {
       setBookingError(error.message);
     }
@@ -119,7 +123,7 @@ export default function HealthVisitFinder({ session }) {
         cache: "no-store"
       });
 
-      setData((current) => ({ ...current, schedules }));
+      setData((current) => current.month === month ? { ...current, schedules } : current);
     } catch {
       setBookingError((current) =>
         current || "Could not refresh availability. Reopen this page to see the latest slots."
@@ -189,7 +193,12 @@ export default function HealthVisitFinder({ session }) {
       {bookingNotice && <p className="center-detail">{bookingNotice}</p>}
 
       {notice && (
-        <p className="center-success" role="status">{notice}</p>
+        <div className="center-success">
+          <p role="status">{notice}</p>
+          <button type="button" className="add-center-button" onClick={onOpenAppointments}>
+            View My Appointments
+          </button>
+        </div>
       )}
 
       {bookingError && (
@@ -293,7 +302,7 @@ export default function HealthVisitFinder({ session }) {
       </div>
 
       {hasSelection ? (
-        <VisitCalendar month={month} onMonthChange={setMonth}
+        <VisitCalendar month={month} onMonthChange={setMonth} changingMonthDisabled={saving}
           key={JSON.stringify([selectedCenter, selectedService])}
           schedules={calendarSchedules}
           date={date}
