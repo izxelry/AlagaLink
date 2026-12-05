@@ -2,7 +2,6 @@ import {
   HeartPulse,
   CalendarDays,
   MapPin,
-  CarFront,
   UsersRound,
   ClipboardList,
   ArrowRight,
@@ -27,11 +26,6 @@ const services = [
     description: "Schedule medical, dental, refill, or animal bite visits for yourself and verified dependents."
   },
   {
-    icon: CarFront,
-    title: "Patient Transport",
-    description: "Request scheduled non-emergency pickup and transport coordination for your health visit."
-  },
-  {
     icon: UsersRound,
     title: "Manage Dependents",
     description: "Manage your Makati Yellow Card dependent records and verification status in one place.",
@@ -46,7 +40,7 @@ const services = [
 
 const stats = [
   { value: "20+", label: "Makati Health Centers" },
-  { value: "4", label: "Connected Care Portals" },
+  { value: "3", label: "Connected Care Portals" },
   { value: "Live", label: "Queue & Slot Tracking" },
   { value: "24/7", label: "AI Visit Assistant" }
 ];
@@ -93,7 +87,7 @@ function LandingPage({ onOpenAuth, settings }) {
 
             <p>
               Access barangay health services, manage appointments,
-              coordinate patient transport, and stay connected to
+              and stay connected to
               your healthcare journey in one unified platform.
             </p>
 
@@ -154,7 +148,7 @@ function LandingPage({ onOpenAuth, settings }) {
               </span>
               <div>
                 <strong>Real-Time Queue</strong>
-                <span>Appointments &amp; Transport</span>
+                <span>Appointments &amp; Visits</span>
               </div>
             </div>
           </div>
@@ -205,9 +199,9 @@ function LandingPage({ onOpenAuth, settings }) {
             <span className="section-eyebrow">ABOUT ALAGALINK</span>
             <h2>Designed for Residents, Staff &amp; Care Teams</h2>
             <p>
-              AlagaLink connects residents, health center staff, transport coordinators,
+              AlagaLink connects residents, health center staff,
               and administrators in one streamlined platform—making every clinic visit,
-              medicine refill, and patient pickup faster, clearer, and stress-free.
+              medicine refill, and follow-up faster, clearer, and stress-free.
             </p>
             <button type="button" className="primary-button" onClick={onOpenAuth}>
               Open Your Portal
@@ -223,7 +217,7 @@ function LandingPage({ onOpenAuth, settings }) {
           <strong>{settings?.site_name || "AlagaLink"}</strong>
         </div>
         {settings && <p>{settings.support_email}<br />{settings.support_phone}</p>}
-        <p>Connected Barangay Healthcare &amp; Patient Transport Coordination</p>
+        <p>Connected Barangay Healthcare</p>
       </footer>
     </div>
   );

@@ -5,7 +5,6 @@ import {
   LayoutDashboard,
   CalendarDays,
   UsersRound,
-  CarFront,
   ClipboardList,
   Building2,
   Settings,
@@ -21,8 +20,6 @@ import HealthServices from "./HealthServices";
 import AppointmentSchedules from "./AppointmentSchedules";
 import HealthVisitFinder from "./HealthVisitFinder";
 import MyAppointments from "./MyAppointments";
-import PatientTransport from "./PatientTransport";
-import TransportCoordination from "./TransportCoordination";
 import PatientQueue from "./PatientQueue";
 import MedicineRefills from "./MedicineRefills";
 import StaffAppointments from "./StaffAppointments";
@@ -43,7 +40,6 @@ const dashboardConfig = {
       { label: "Ask AlagaLink", icon: ClipboardList },
       { label: "My Appointments", icon: CalendarDays },
       { label: "My Dependents", icon: UsersRound },
-      { label: "Patient Transport", icon: CarFront },
       { label: "Medicine Refills", icon: Pill },
       { label: "System Settings", icon: Settings }
     ]
@@ -59,18 +55,8 @@ const dashboardConfig = {
       { label: "Patient Appointments", icon: ClipboardList },
       { label: "Dependent Verification", icon: UsersRound },
       { label: "Patient Queue", icon: Clock },
-      { label: "Medicine Refills", icon: Pill }
-    ]
-  },
-
-  transport_coordinator: {
-    title: "Transport Coordinator Portal",
-    description: "Coordinate scheduled patient transportation.",
-    menu: [
-      { label: "Facility Directory", icon: Building2 },
-      { label: "Transport Requests", icon: CarFront },
-      { label: "Pickup Schedules", icon: CalendarDays },
-      { label: "Reconfirmation Requests", icon: ClipboardList }
+      { label: "Medicine Refills", icon: Pill },
+      { label: "System Settings", icon: Settings }
     ]
   },
 
@@ -98,6 +84,14 @@ function Dashboard({ session, onLogout }) {
   const { token, user } = session;
   const role = user.role;
   const config = dashboardConfig[role];
+
+  useEffect(() => {
+    try {
+      const preferences = JSON.parse(localStorage.getItem(`alagalink-preferences-${session.user.id}`) || "{}");
+      document.documentElement.dataset.largeText = String(Boolean(preferences.largeText));
+      document.documentElement.dataset.reducedMotion = String(Boolean(preferences.reducedMotion));
+    } catch { /* Use default accessibility preferences when storage is unavailable. */ }
+  }, [session.user.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,14 +172,6 @@ function Dashboard({ session, onLogout }) {
       case "Dependent Verification":
         return <Dependents session={session} />;
 
-      case "Patient Transport":
-        if (portalSettings?.allow_transport_requests === false) return <p role="status">Patient transport requests are currently disabled.</p>;
-        return <PatientTransport session={session} />;
-
-      case "Transport Requests":
-      case "Pickup Schedules":
-      case "Reconfirmation Requests":
-        return <TransportCoordination session={session} page={activePage} />;
 
       case "Medicine Refills":
         return <MedicineRefills session={session} />;
@@ -200,7 +186,7 @@ function Dashboard({ session, onLogout }) {
         return <UserManagement session={session} />;
 
       case "System Settings":
-        return role === "resident" ? <ResidentSettings /> : <SystemSettings session={session} />;
+        return role !== "admin" ? <AccountSettings session={session} onLogout={onLogout} /> : <SystemSettings session={session} />;
 
       case "Ask AlagaLink":
         return (
@@ -258,7 +244,6 @@ function Dashboard({ session, onLogout }) {
         </div>
 
         <p className="sidebar-role">{config.title}</p>
-        {portalSettings && <p className="sidebar-role">{portalSettings.support_email}<br />{portalSettings.support_phone}</p>}
 
         <nav className="sidebar-menu" aria-label="Dashboard navigation">
           <button
@@ -271,7 +256,7 @@ function Dashboard({ session, onLogout }) {
             Dashboard
           </button>
 
-          {config.menu.filter((item) => item.label !== "Patient Transport" || portalSettings?.allow_transport_requests !== false).map(({ label, icon: Icon }) => (
+          {config.menu.map(({ label, icon: Icon }) => (
             <button
               type="button"
               key={label}
@@ -318,7 +303,7 @@ function Dashboard({ session, onLogout }) {
             </section>
 
             <div className="dashboard-grid">
-              {config.menu.filter((item) => item.label !== "Patient Transport" || portalSettings?.allow_transport_requests !== false).map(({ label, icon: Icon }) => (
+              {config.menu.map(({ label, icon: Icon }) => (
                 <button
                   type="button"
                   className="dashboard-card"
@@ -343,13 +328,31 @@ function Dashboard({ session, onLogout }) {
 }
 
 export default Dashboard;
-function ResidentSettings() {
+function AccountSettings({ session, onLogout }) {
+  const key = `alagalink-preferences-${session.user.id}`;
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "light");
-  function changeTheme(event) {
-    const value = event.target.value;
-    document.documentElement.dataset.theme = value;
-    setTheme(value);
-    try { localStorage.setItem("alagalink-theme", value); } catch { /* Theme still applies to this visit. */ }
+  const [largeText, setLargeText] = useState(() => document.documentElement.dataset.largeText === "true");
+  const [reducedMotion, setReducedMotion] = useState(() => document.documentElement.dataset.reducedMotion === "true");
+  const [message, setMessage] = useState("");
+  function save(event) {
+    event.preventDefault();
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.largeText = String(largeText);
+    document.documentElement.dataset.reducedMotion = String(reducedMotion);
+    try {
+      localStorage.setItem("alagalink-theme", theme);
+      localStorage.setItem(key, JSON.stringify({ largeText, reducedMotion }));
+      setMessage("Preferences saved for this browser.");
+    } catch { setMessage("Preferences applied. Browser storage is unavailable."); }
   }
-  return <section className="visit-panel"><h3>System Settings</h3><label htmlFor="resident-theme">Appearance</label><select id="resident-theme" value={theme} onChange={changeTheme}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></section>;
+  return <form className="settings-shell" onSubmit={save}>
+    <section className="settings-card"><h3>Account information</h3><p>{session.user.full_name}</p><p>{session.user.email}</p><p>{session.user.role === "staff" ? "Health center staff" : "Resident"}</p></section>
+    <section className="settings-card"><h3>Appearance and accessibility</h3><div className="account-preferences">
+      <label htmlFor="account-theme">Appearance</label><select id="account-theme" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
+      <label><input type="checkbox" checked={largeText} onChange={(event) => setLargeText(event.target.checked)} /> Larger text</label>
+      <label><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> Reduce animations</label>
+    </div></section>
+    <section className="settings-card"><h3>{session.user.role === "staff" ? "Staff access" : "Resident access"}</h3><p>{session.user.role === "staff" ? "Manage daily schedules, patient appointments, dependent verification, and queues using the sidebar." : "Manage your appointments, dependents, and medicine refills using the sidebar."}</p><button type="button" className="settings-secondary-btn" onClick={onLogout}>Sign out of this account</button></section>
+    {message && <p role="status">{message}</p>}<button type="submit" className="add-center-button">Save preferences</button>
+  </form>;
 }

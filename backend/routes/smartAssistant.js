@@ -31,10 +31,6 @@ const faq = {
         en: "Add the dependent under My Dependents and wait for approval. Once approved, select them under Patient in Find a Health Visit.",
         tl: "Idagdag ang dependent sa My Dependents at hintayin ang approval. Kapag approved na, piliin siya sa Patient dropdown ng Find a Health Visit."
     },
-    transport: {
-        en: "Open Patient Transport and select an upcoming confirmed appointment. Submit the pickup details and check the same page for updates.",
-        tl: "Buksan ang Patient Transport at pumili ng confirmed na appointment. I-submit ang pickup details at tingnan ang updates sa parehong page."
-    },
     status: {
         en: "Open My Appointments to view your booking and the clinic’s check-in status.",
         tl: "Buksan ang My Appointments para makita ang booking at check-in status."
@@ -327,7 +323,7 @@ async function generateMedicalChatReply(message, history) {
                         "Keep answers concise and easy to understand (use short paragraphs or bullet points when helpful).",
                         "If symptoms sound urgent or life-threatening (e.g., chest pain, severe bleeding, trouble breathing, stroke signs), clearly advise seeking immediate emergency care.",
                         "For prescription dosages or formal diagnosis, include a brief reminder to confirm with a licensed doctor, while still giving helpful general medical information.",
-                        "If asked about AlagaLink features, mention relevant modules such as Find a Health Visit, Facility Directory, My Appointments, Medicine Refills, or Patient Transport."
+                        "If asked about AlagaLink features, mention relevant modules such as Find a Health Visit, Facility Directory, My Appointments, or Medicine Refills."
                     ].join(" ")
                 }]
             },

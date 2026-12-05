@@ -257,3 +257,13 @@ button:active:not(:disabled) {
 }
 
 .dashboard-loading { background: var(--bg-canvas); color: var(--text-main); }
+
+.account-preferences { display: grid; gap: 18px; margin-top: 20px; }
+.account-preferences select { padding: 12px; border-radius: 10px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--input-border); font: inherit; max-width: 360px; }
+.account-preferences input { margin-right: 10px; }
+html[data-large-text="true"] { font-size: 19px; }
+html[data-large-text="true"] p, html[data-large-text="true"] label, html[data-large-text="true"] button { font-size: 1.05rem; }
+html[data-reduced-motion="true"] *, html[data-reduced-motion="true"] *::before, html[data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.dashboard-main { min-width: 0; }
+.dashboard-header { flex-wrap: wrap; gap: 20px; }
+.user-profile { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

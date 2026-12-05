@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS users (
     role ENUM(
         'resident',
         'staff',
-        'transport_coordinator',
         'admin'
     ) NOT NULL DEFAULT 'resident',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -26,9 +25,6 @@ UPDATE users
 SET role = 'staff'
 WHERE email = 'staff@example.com';
 
-UPDATE users
-SET role = 'transport_coordinator'
-WHERE email = 'transport@example.com';
 
 SELECT id, full_name, email, role
 FROM users;
@@ -174,20 +170,6 @@ CREATE TABLE IF NOT EXISTS post_visit_care (
     FOREIGN KEY (referral_center_id) REFERENCES health_centers(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS transport_requests (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    appointment_id INT NOT NULL,
-    pickup_address VARCHAR(255) NOT NULL,
-    contact_number VARCHAR(30) NOT NULL,
-    status ENUM('pending', 'approved', 'declined', 'needs_reconfirmation')
-        NOT NULL DEFAULT 'pending',
-    pickup_at DATETIME NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    UNIQUE KEY uq_transport_appointment (appointment_id),
-    FOREIGN KEY (appointment_id)
-        REFERENCES appointments(id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS password_resets (
     id INT AUTO_INCREMENT PRIMARY KEY,

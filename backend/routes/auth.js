@@ -220,6 +220,9 @@ router.post("/login", authLimiter, async (req, res) => {
             });
         }
 
+        if (user.role === "transport_coordinator") {
+            return res.status(403).json({ message: "This account has been retired." });
+        }
         const token = jwt.sign(
             {
                 id: user.id

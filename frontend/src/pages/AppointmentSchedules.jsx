@@ -76,7 +76,7 @@ function AppointmentSchedules({ session }) {
   const [selectedCenter, setSelectedCenter] = useState("");
   const [centerFilter, setCenterFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila" }).format(new Date()));
   const [slotFilter, setSlotFilter] = useState("");
   const [page, setPage] = useState(1);
 
@@ -173,7 +173,7 @@ function AppointmentSchedules({ session }) {
   }
 
   function openAddForm() {
-    setForm(initialForm);
+    setForm({ ...initialForm, appointment_date: dateFilter });
     setSelectedCenter("");
     setEditingId(null);
     setShowForm(true);
@@ -199,7 +199,7 @@ function AppointmentSchedules({ session }) {
   }
 
   function closeForm() {
-    setForm(initialForm);
+    setForm({ ...initialForm, appointment_date: dateFilter });
     setSelectedCenter("");
     setEditingId(null);
     setShowForm(false);
@@ -242,6 +242,18 @@ function AppointmentSchedules({ session }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  function selectDay(value) {
+    if (!value) return;
+    setDateFilter(value);
+    setMonth(value.slice(0, 7));
+    setPage(1);
+  }
+  function moveDay(offset) {
+    const day = new Date(`${dateFilter}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + offset);
+    selectDay(day.toISOString().slice(0, 10));
   }
 
   async function changeDayStatus(status) {
@@ -323,9 +335,12 @@ function AppointmentSchedules({ session }) {
         <button type="button" disabled={saving || !dateFilter || !centerFilter} onClick={() => changeDayStatus("closed")}>Close selected facility day</button>
         <button type="button" disabled={saving || !dateFilter || !centerFilter} onClick={() => changeDayStatus("open")}>Reopen selected facility day</button>
       </div>}
-      <label htmlFor="schedule-month">Schedule month</label>
-      <input id="schedule-month" type="month" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setDateFilter(""); setPage(1); } }} />
-      <p>Daily defaults are 10 slots per hour, 8 AM?5 PM with a noon break. Edit a session to change capacity or close it.</p>
+      <div className="schedule-day-navigation">
+        <button type="button" onClick={() => moveDay(-1)}>Previous day</button>
+        <label>Schedule date<input type="date" value={dateFilter} onChange={(event) => selectDay(event.target.value)} /></label>
+        <button type="button" onClick={() => moveDay(1)}>Next day</button>
+      </div>
+      <p className="schedule-help">Select a facility to close or reopen the selected day. Daily defaults are 10 slots per hour, 8 AM to 5 PM, with a noon break.</p>
 
       <div className="centers-toolbar">
 
@@ -360,16 +375,6 @@ function AppointmentSchedules({ session }) {
           ))}
         </select>
 
-        <input
-          type="date"
-          className="service-filter"
-          aria-label="Filter by appointment date"
-          value={dateFilter}
-          onChange={(event) => {
-            setDateFilter(event.target.value);
-            setPage(1);
-          }}
-        />
 
         <select
           className="service-filter"

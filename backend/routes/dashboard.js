@@ -40,19 +40,6 @@ router.get(
     }
 );
 
-// Transport coor dashboard
-router.get(
-    "/transport_coordinator",
-    authenticateToken,
-    authorizeRoles("transport_coordinator"),
-    (req, res) => {
-        res.json({
-            message: "Welcome to the Transport Coordinator Dashboard",
-            user: req.user
-        });
-    }
-);
-
 // Admin dashboard
 router.get(
     "/admin",

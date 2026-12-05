@@ -36,7 +36,7 @@ router.get("/staff-appointments", authorizeRoles("staff", "admin"), async (req, 
 router.get("/users", authorizeRoles("admin"), async (req, res, next) => {
     try {
         const [users] = await db.execute(
-            "SELECT id, full_name, email, role FROM users ORDER BY full_name, id"
+            "SELECT id, full_name, email, role FROM users WHERE role <> 'transport_coordinator' ORDER BY full_name, id"
         );
         res.json(users);
     } catch (error) {
@@ -47,7 +47,7 @@ router.get("/users", authorizeRoles("admin"), async (req, res, next) => {
 router.patch("/users/:id/role", authorizeRoles("admin"), async (req, res, next) => {
     const id = Number(req.params.id);
     const role = req.body?.role;
-    const roles = ["resident", "staff", "transport_coordinator", "admin"];
+    const roles = ["resident", "staff", "admin"];
 
     if (!Number.isInteger(id) || id < 1 || id > 2147483647 || !roles.includes(role)) {
         return res.status(400).json({ message: "Select a valid account and role." });
@@ -79,12 +79,12 @@ router.patch("/users/:id/role", authorizeRoles("admin"), async (req, res, next) 
 
 const { DEFAULT_SETTINGS, ensureAppSettingsTable, formatSettings } = require("../services/settings");
 
-router.get("/settings", authorizeRoles("resident", "staff", "transport_coordinator", "admin"), async (req, res, next) => {
+router.get("/settings", authorizeRoles("resident", "staff", "admin"), async (req, res, next) => {
     try {
         await ensureAppSettingsTable();
         const [[settings]] = await db.execute(
             `SELECT site_name, support_email, support_phone, booking_notice,
-                    allow_registration, allow_transport_requests,
+                    allow_registration,
                     require_dependent_approval, maintenance_mode,
                     max_active_bookings_per_resident, default_theme, updated_at
              FROM app_settings WHERE id = 1`
@@ -122,7 +122,6 @@ router.patch("/settings", authorizeRoles("admin"), async (req, res, next) => {
     }
 
     const allowRegistration = body.allow_registration !== undefined ? Boolean(body.allow_registration) : DEFAULT_SETTINGS.allow_registration;
-    const allowTransport = body.allow_transport_requests !== undefined ? Boolean(body.allow_transport_requests) : DEFAULT_SETTINGS.allow_transport_requests;
     const requireDependentApproval = body.require_dependent_approval !== undefined ? Boolean(body.require_dependent_approval) : DEFAULT_SETTINGS.require_dependent_approval;
     const maintenanceMode = body.maintenance_mode !== undefined ? Boolean(body.maintenance_mode) : DEFAULT_SETTINGS.maintenance_mode;
 
@@ -135,7 +134,6 @@ router.patch("/settings", authorizeRoles("admin"), async (req, res, next) => {
                  support_phone = ?,
                  booking_notice = ?,
                  allow_registration = ?,
-                 allow_transport_requests = ?,
                  require_dependent_approval = ?,
                  maintenance_mode = ?,
                  max_active_bookings_per_resident = ?,
@@ -147,7 +145,6 @@ router.patch("/settings", authorizeRoles("admin"), async (req, res, next) => {
                 supportPhone,
                 notice,
                 allowRegistration ? 1 : 0,
-                allowTransport ? 1 : 0,
                 requireDependentApproval ? 1 : 0,
                 maintenanceMode ? 1 : 0,
                 maxBookings,
@@ -157,7 +154,7 @@ router.patch("/settings", authorizeRoles("admin"), async (req, res, next) => {
 
         const [[updated]] = await db.execute(
             `SELECT site_name, support_email, support_phone, booking_notice,
-                    allow_registration, allow_transport_requests,
+                    allow_registration,
                     require_dependent_approval, maintenance_mode,
                     max_active_bookings_per_resident, default_theme, updated_at
              FROM app_settings WHERE id = 1`
@@ -182,7 +179,6 @@ router.post("/settings/reset", authorizeRoles("admin"), async (req, res, next) =
                  support_phone = ?,
                  booking_notice = ?,
                  allow_registration = ?,
-                 allow_transport_requests = ?,
                  require_dependent_approval = ?,
                  maintenance_mode = ?,
                  max_active_bookings_per_resident = ?,
@@ -195,7 +191,6 @@ router.post("/settings/reset", authorizeRoles("admin"), async (req, res, next) =
                 DEFAULT_SETTINGS.booking_notice,
                 1,
                 1,
-                1,
                 0,
                 DEFAULT_SETTINGS.max_active_bookings_per_resident,
                 DEFAULT_SETTINGS.default_theme
@@ -204,7 +199,7 @@ router.post("/settings/reset", authorizeRoles("admin"), async (req, res, next) =
 
         const [[updated]] = await db.execute(
             `SELECT site_name, support_email, support_phone, booking_notice,
-                    allow_registration, allow_transport_requests,
+                    allow_registration,
                     require_dependent_approval, maintenance_mode,
                     max_active_bookings_per_resident, default_theme, updated_at
              FROM app_settings WHERE id = 1`

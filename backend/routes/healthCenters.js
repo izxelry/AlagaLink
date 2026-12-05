@@ -38,7 +38,7 @@ function validateCenter(body) {
 // View health centers
 router.get(
     "/",
-    authorizeRoles("admin", "resident", "staff", "transport_coordinator"),
+    authorizeRoles("admin", "resident", "staff"),
     async (req, res) => {
         try {
             let sql = "SELECT * FROM health_centers";

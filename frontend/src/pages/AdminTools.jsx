@@ -18,7 +18,6 @@ import "./AdminTools.css";
 const roles = {
   resident: "Resident",
   staff: "Staff",
-  transport_coordinator: "Transport Coordinator",
   admin: "Administrator"
 };
 
@@ -144,7 +143,6 @@ const defaultSettings = {
   support_phone: "(02) 8870-1600",
   booking_notice: "",
   allow_registration: true,
-  allow_transport_requests: true,
   require_dependent_approval: true,
   maintenance_mode: false,
   max_active_bookings_per_resident: 3,
@@ -218,7 +216,6 @@ export function SystemSettings({ session }) {
           support_phone: form.support_phone,
           booking_notice: form.booking_notice,
           allow_registration: form.allow_registration,
-          allow_transport_requests: form.allow_transport_requests,
           require_dependent_approval: form.require_dependent_approval,
           maintenance_mode: form.maintenance_mode,
           max_active_bookings_per_resident: Number(form.max_active_bookings_per_resident),
@@ -287,11 +284,6 @@ export function SystemSettings({ session }) {
       key: "allow_registration",
       title: "Allow New Resident Registration",
       desc: "Permit new residents to sign up on the login page."
-    },
-    {
-      key: "allow_transport_requests",
-      title: "Enable Patient Transport Requests",
-      desc: "Allow residents to request pickup and transport coordination for appointments."
     },
     {
       key: "require_dependent_approval",
@@ -425,7 +417,7 @@ export function SystemSettings({ session }) {
               Operations & Access Controls
             </h3>
             <p className="settings-card-subtitle">
-              Enable or pause portal features across resident, staff, and transport workflows.
+              Enable or pause portal features across resident and staff workflows.
             </p>
           </div>
         </div>

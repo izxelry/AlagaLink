@@ -38,6 +38,9 @@ async function authenticateToken(req, res, next) {
         }
 
         req.user = users[0];
+        if (req.user.role === "transport_coordinator") {
+            return res.status(403).json({ message: "This account has been retired." });
+        }
 
         if (req.user.role === "resident") {
             const settings = await getSettings();
