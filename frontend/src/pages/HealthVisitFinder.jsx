@@ -39,6 +39,8 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [bookingError, setBookingError] = useState("");
+  const bookingStatus = data?.bookingStatus;
+  const bookingLimitReached = bookingStatus && bookingStatus.active_count >= bookingStatus.limit;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,11 +49,12 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
     Promise.all([
       visitApi(token, "health-services", options),
       visitApi(token, `appointment-schedules?month=${month}`, options),
-      visitApi(token, "dependents", options)
+      visitApi(token, "dependents", options),
+      visitApi(token, "appointments/booking-status", options)
     ])
-      .then(([services, schedules, dependents]) => {
+      .then(([services, schedules, dependents, bookingStatus]) => {
         if (!controller.signal.aborted) {
-          setData({ month, services, schedules, dependents });
+          setData({ month, services, schedules, dependents, bookingStatus });
           setLoadError("");
         }
       })
@@ -74,7 +77,7 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
   }, [token, month]);
 
   async function bookAppointment(schedule) {
-    if (saving) return;
+    if (saving || bookingLimitReached) return;
 
     const dependent = data.dependents.find(
       (item) => String(item.id) === dependentId && item.status === "approved"
@@ -109,12 +112,18 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
 
       setData((current) => ({
         ...current,
+        bookingStatus: result.booking_status,
         schedules: current.schedules.map((item) =>
           item.id === schedule.id ? { ...item, remaining_slots: result.remaining_slots } : item
         )
       }));
       setNotice(`Appointment #${result.id} confirmed for ${patientName}.`);
     } catch (error) {
+      if (error.data?.code === "BOOKING_LIMIT_REACHED") {
+        setData((current) => ({ ...current, bookingStatus: error.data.booking_status }));
+        setSaving(false);
+        return;
+      }
       setBookingError(error.message);
     }
 
@@ -191,19 +200,6 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
   return (
     <section aria-label="Find a health visit">
       {bookingNotice && <p className="center-detail">{bookingNotice}</p>}
-
-      {notice && (
-        <div className="center-success">
-          <p role="status">{notice}</p>
-          <button type="button" className="add-center-button" onClick={onOpenAppointments}>
-            View My Appointments
-          </button>
-        </div>
-      )}
-
-      {bookingError && (
-        <p className="center-error" role="alert">{bookingError}</p>
-      )}
 
       <div className="center-form-container">
         <div className="center-form-grid">
@@ -316,6 +312,30 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
         </p>
       )}
 
+      {notice && (
+        <div className="center-success">
+          <p role="status">{notice}</p>
+          <button type="button" className="add-center-button" onClick={onOpenAppointments}>
+            View My Appointments
+          </button>
+        </div>
+      )}
+
+      {bookingLimitReached && (
+        <div className="center-error">
+          <p role="status">
+            You have {bookingStatus.active_count} active appointments. Your booking limit is {bookingStatus.limit}.
+          </p>
+          {!notice && (
+            <button type="button" className="add-center-button" onClick={onOpenAppointments}>
+              Manage My Appointments
+            </button>
+          )}
+        </div>
+      )}
+
+      {bookingError && <p className="center-error" role="alert">{bookingError}</p>}
+
       {hasSelection && !date && (
         <p className="centers-empty">
           Select a date on the calendar to view timeslots.
@@ -357,7 +377,7 @@ export default function HealthVisitFinder({ session, onOpenAppointments }) {
                 <button
                   type="button"
                   className="add-center-button"
-                  disabled={saving}
+                  disabled={saving || bookingLimitReached}
                   onClick={() => bookAppointment(schedule)}
                 >
                   {saving ? "Booking…" : "Book Appointment"}

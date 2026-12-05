@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, Send } from "lucide-react";
 import { visitApi } from "../api/visitApi";
+import AssistantReply from "../components/AssistantReply";
 import "./SmartAssistant.css";
 
 const examples = [
@@ -13,16 +14,6 @@ const INITIAL_MESSAGE = {
   role: "assistant",
   text: "Hi! I'm AlagaLink AI, your medical & health companion. Ask me anything about symptoms, first aid, wellness, or Makati health services. (For emergencies, please go to the nearest emergency department.)"
 };
-
-function renderFormattedText(text) {
-  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={idx}>{part.slice(2, -2)}</strong>;
-    }
-    return part;
-  });
-}
 
 export default function SmartAssistant({ session, onOpenBooking }) {
   const [question, setQuestion] = useState("");
@@ -102,7 +93,7 @@ export default function SmartAssistant({ session, onOpenBooking }) {
             key={index}
             className={`assistant-chat-bubble ${msg.role}${msg.isError ? " error" : ""}`}
           >
-            <div>{renderFormattedText(msg.text)}</div>
+            {msg.role === "assistant" ? <AssistantReply text={msg.text} /> : msg.text}
 
             {msg.facilities && msg.facilities.length > 0 && (
               <div className="assistant-chat-attachments">

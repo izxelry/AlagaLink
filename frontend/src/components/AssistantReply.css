@@ -1,0 +1,22 @@
+.assistant-reply > * {
+  margin: 0;
+}
+
+.assistant-reply > * + * {
+  margin-block-start: 0.65em;
+}
+
+.assistant-reply h4 {
+  color: inherit;
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.assistant-reply :is(ul, ol) {
+  padding-inline-start: 1.45em;
+}
+
+.assistant-reply li + li {
+  margin-block-start: 0.25em;
+}

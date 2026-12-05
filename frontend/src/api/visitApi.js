@@ -13,7 +13,9 @@ export async function visitApi(token, path, options = {}) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.message || `${path} returned ${response.status}.`);
+    const error = new Error(data?.message || `${path} returned ${response.status}.`);
+    error.data = data;
+    throw error;
   }
 
   return data;

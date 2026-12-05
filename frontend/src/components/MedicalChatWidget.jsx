@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { HeartPulse, MessageCircle, Send, X } from "lucide-react";
 import { visitApi } from "../api/visitApi";
+import AssistantReply from "./AssistantReply";
 import "./MedicalChatWidget.css";
 
 const INITIAL_MESSAGE = {
   role: "assistant",
   text: "Hi! I'm AlagaLink AI, your medical & health companion. Ask me anything about symptoms, health, wellness, or Makati health services."
 };
-
-function renderFormattedText(text) {
-  const parts = String(text || "").split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={idx}>{part.slice(2, -2)}</strong>;
-    }
-    return part;
-  });
-}
 
 export default function MedicalChatWidget({ session }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -107,7 +98,7 @@ export default function MedicalChatWidget({ session }) {
                   msg.role === "user" ? "user" : "assistant"
                 }`}
               >
-                {renderFormattedText(msg.text)}
+                {msg.role === "assistant" ? <AssistantReply text={msg.text} /> : msg.text}
               </div>
             ))}
 

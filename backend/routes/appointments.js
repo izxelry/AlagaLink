@@ -66,6 +66,32 @@ async function getScheduleUsage(connection, scheduleId, residentId, dependentId)
     return usage;
 }
 
+async function getBookingStatus(connection, residentId, settings) {
+    const [[usage]] = await connection.execute(
+        `SELECT COUNT(*) AS total
+         FROM appointments a
+         JOIN appointment_schedules aps ON aps.id = a.schedule_id
+         WHERE a.resident_id = ?
+           AND a.status = 'confirmed'
+           AND TIMESTAMP(aps.appointment_date, aps.end_time) > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)`,
+        [residentId]
+    );
+
+    return {
+        active_count: Number(usage.total),
+        limit: settings.max_active_bookings_per_resident
+    };
+}
+
+router.get("/booking-status", async (req, res, next) => {
+    try {
+        const status = await getBookingStatus(db, req.user.id, req.settings);
+        res.set("Cache-Control", "private, no-store").json(status);
+    } catch (error) {
+        next(error);
+    }
+});
+
 router.get("/", async (req, res, next) => {
     try {
         const [appointments] = await db.execute(
@@ -123,13 +149,14 @@ router.post("/", async (req, res, next) => {
             return res.status(409).json({ message: "This schedule is no longer open." });
         }
 
-        const [[usageTotal]] = await connection.execute(`SELECT COUNT(*) AS total FROM appointments a
-            JOIN appointment_schedules aps ON aps.id = a.schedule_id
-            WHERE a.resident_id = ? AND a.status = 'confirmed'
-            AND TIMESTAMP(aps.appointment_date, aps.end_time) > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)`, [req.user.id]);
-        if (usageTotal.total >= settings.max_active_bookings_per_resident) {
+        const bookingStatus = await getBookingStatus(connection, req.user.id, settings);
+        if (bookingStatus.active_count >= bookingStatus.limit) {
             await connection.rollback();
-            return res.status(409).json({ message: `You may have up to ${settings.max_active_bookings_per_resident} active bookings.` });
+            return res.status(409).json({
+                code: "BOOKING_LIMIT_REACHED",
+                message: `You have ${bookingStatus.active_count} active appointments. Your booking limit is ${bookingStatus.limit}.`,
+                booking_status: bookingStatus
+            });
         }
         if (!(await hasApprovedDependent(connection, dependentId, req.user.id))) {
             await connection.rollback();
@@ -160,6 +187,7 @@ router.post("/", async (req, res, next) => {
         res.status(201).json({
             id: result.insertId,
             remaining_slots: schedule.max_slots - usage.booked - 1,
+            booking_status: { ...bookingStatus, active_count: bookingStatus.active_count + 1 },
             message: "Appointment confirmed."
         });
     } catch (error) {
